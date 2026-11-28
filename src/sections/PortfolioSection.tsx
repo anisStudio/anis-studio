@@ -1,154 +1,532 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
+import { LrcFramedPhoto } from '../components/LrcFramedPhoto'
 import { PortfolioImageLightbox } from '../components/PortfolioImageLightbox'
-import { usePortfolioItems, type PortfolioGridItem } from '../hooks/usePortfolioItems'
+import {
+  homepageBadgeLabel,
+  homepageMarqueeDirection,
+  type HomepagePortfolioCard,
+  type HomepagePortfolioRow,
+} from '../lib/homepagePortfolio'
+import { useHomepagePortfolio } from '../hooks/useHomepagePortfolio'
 import { usePublicDepartmentVisibility } from '../hooks/usePublicDepartmentVisibility'
-
-type PortfolioFilterCategory = 'all' | 'lrc' | 'interiors' | 'web-atelier'
-
-/** Filter chip order; “Svi” (`all`) always first; category keys match `PortfolioGridItem.category` (e.g. `web-atelier`). */
-const PORTFOLIO_FILTER_ORDER: readonly PortfolioFilterCategory[] = [
-  'all',
-  'lrc',
-  'interiors',
-  'web-atelier',
-]
 
 interface PortfolioSectionProps {
   language: 'hr' | 'en'
 }
 
-export default function PortfolioSection({ language }: PortfolioSectionProps) {
-  const serviceVisibility = usePublicDepartmentVisibility()
-  const translations = {
-    title: {
-      hr: 'Odabrani projekti 3D vizualizacije prostora',
-      en: 'Selected 3D interior visualization projects',
+const translations = {
+  title: {
+    hr: 'Odabrani radovi',
+    en: 'Selected works',
+  },
+  subtitle: {
+    hr: 'Pogledajte primjere personaliziranih proizvoda, 3D vizualizacija interijera i demo web-stranica Ani’s Studija.',
+    en: 'Browse examples of personalized products, 3D interior visualizations, and Ani’s Studio demo websites.',
+  },
+  placeholder: {
+    hr: 'Uskoro',
+    en: 'Coming soon',
+  },
+  portfolioCta: {
+    heading: {
+      hr: 'Sviđa vam se što vidite?',
+      en: 'Like what you see?',
     },
-    subtitle: {
-      hr: 'Primjeri prikaza rasporeda, materijala i atmosfere prije izvedbe. Portfolio se postupno nadopunjuje stvarnim projektima.',
-      en: 'Examples of layout, materials and mood before execution. The portfolio grows as new real projects are added.',
+    subline: {
+      hr: 'Javite nam se kratkim upitom — pričamo o vašem projektu i sljedećim koracima.',
+      en: "Send a short message — we'll talk about your project and next steps.",
     },
-    categories: {
-      hr: ['Svi', 'LRC', 'Interijeri', 'Web Atelier'],
-      en: ['All', 'LRC', 'Interiors', 'Web Atelier']
+    button: {
+      hr: 'Pokreni projekt',
+      en: "Let's start a project",
     },
-    placeholder: {
-      hr: "Uskoro",
-      en: "Coming soon"
-    },
-    portfolioCta: {
-      heading: {
-        hr: 'Sviđa vam se što vidite?',
-        en: 'Like what you see?'
-      },
-      subline: {
-        hr: 'Javite nam se kratkim upitom — pričamo o vašem projektu i sljedećim koracima.',
-        en: "Send a short message — we'll talk about your project and next steps."
-      },
-      button: {
-        hr: 'Pokreni projekt',
-        en: "Let's start a project"
-      }
-    }
-  }
+  },
+  pause: {
+    hr: { label: 'Pauziraj', aria: 'Pauziraj automatsko pomicanje radova' },
+    en: { label: 'Pause', aria: 'Pause automatic works scrolling' },
+  },
+  resume: {
+    hr: { label: 'Nastavi', aria: 'Nastavi automatsko pomicanje radova' },
+    en: { label: 'Resume', aria: 'Resume automatic works scrolling' },
+  },
+}
 
-  const [selectedCategory, setSelectedCategory] = useState<PortfolioFilterCategory>('all')
-  const [lightboxItem, setLightboxItem] = useState<PortfolioGridItem | null>(null)
+const categoryIcons: Record<string, string> = {
+  lrc: '🎁',
+  interiors: '🏠',
+  'web-atelier': '💻',
+}
 
-  const { items: portfolioItems, resolvedKind } = usePortfolioItems(language)
-  const portfolioLoading = resolvedKind === 'loading'
+const MARQUEE_DURATION_SEC = 48
+const MARQUEE_DURATION_COARSE_SEC = 64
 
-  const visibleFilterCategories = useMemo(() => {
-    const categoriesPresent = new Set(portfolioItems.map((item) => item.category))
-    const out: PortfolioFilterCategory[] = ['all']
-    for (const cat of PORTFOLIO_FILTER_ORDER) {
-      if (cat === 'all') continue
-      const adminOn =
-        cat === 'lrc'
-          ? serviceVisibility.lrc
-          : cat === 'interiors'
-            ? serviceVisibility.interiors
-            : serviceVisibility.webAtelier
-      if (adminOn && categoriesPresent.has(cat)) out.push(cat)
-    }
-    return out
-  }, [portfolioItems, serviceVisibility])
-
+function usePrefersReducedMotion() {
+  const [reduce, setReduce] = useState(false)
   useEffect(() => {
-    if (!visibleFilterCategories.includes(selectedCategory)) {
-      setSelectedCategory('all')
-    }
-  }, [visibleFilterCategories, selectedCategory])
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    setReduce(mq.matches)
+    const onChange = () => setReduce(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+  return reduce
+}
 
-  // Category icons
-  const categoryIcons: Record<string, string> = {
-    'lrc': '🎁',
-    'interiors': '🏠',
-    'web-atelier': '💻'
-  }
-
-  const enabledCategorySet = useMemo(
-    () => new Set(visibleFilterCategories.filter((c) => c !== 'all')),
-    [visibleFilterCategories],
-  )
-
-  /** Hide the whole filter row when only one public category has items. */
-  const showCategoryFilters = enabledCategorySet.size > 1
-
-  const filteredItems = useMemo(() => {
-    const list =
-      selectedCategory === 'all'
-        ? portfolioItems.filter((item) => enabledCategorySet.has(item.category))
-        : portfolioItems.filter((item) => item.category === selectedCategory)
-    const useFallbackLimits =
-      list.length === 0 || portfolioItems.every((item) => item.key.startsWith('fallback-'))
-    return useFallbackLimits ? list.slice(0, 10) : list
-  }, [portfolioItems, selectedCategory, enabledCategorySet])
-
-  const lightboxNavItems = useMemo(
-    () => filteredItems.filter((item) => !item.key.startsWith('fallback-')),
-    [filteredItems]
-  )
-
-  const showLightboxNav = lightboxNavItems.length > 1
-
+function useCoarsePointer() {
+  const [coarse, setCoarse] = useState(false)
   useEffect(() => {
-    if (!lightboxItem) return
-    const stillInFilter = lightboxNavItems.some((item) => item.key === lightboxItem.key)
-    if (!stillInFilter) setLightboxItem(null)
-  }, [lightboxNavItems, lightboxItem])
+    const mq = window.matchMedia('(pointer: coarse)')
+    setCoarse(mq.matches)
+    const onChange = () => setCoarse(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+  return coarse
+}
 
-  const gridClasses =
-    'grid w-full grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 sm:gap-5 transition-opacity duration-300'
+interface FeaturedRowProps {
+  row: HomepagePortfolioRow
+  language: 'hr' | 'en'
+  onOpenLightbox: (card: HomepagePortfolioCard) => void
+  prefersReducedMotion: boolean
+  autoPaused: boolean
+}
 
-  const categoryLabelFor = (cat: PortfolioGridItem['category']) =>
-    translations.categories[language][cat === 'lrc' ? 1 : cat === 'interiors' ? 2 : 3]
+function FeaturedRow({
+  row,
+  language,
+  onOpenLightbox,
+  prefersReducedMotion,
+  autoPaused,
+}: FeaturedRowProps) {
+  const direction = homepageMarqueeDirection(row.category)
+  const isCoarse = useCoarsePointer()
+  const rowRef = useRef<HTMLDivElement>(null)
+  const [touchHold, setTouchHold] = useState(false)
 
-  const goLightboxPrev = () => {
-    if (!lightboxItem || lightboxNavItems.length < 2) return
-    const i = lightboxNavItems.findIndex((x) => x.key === lightboxItem.key)
-    const idx = i < 0 ? lightboxNavItems.length - 1 : (i - 1 + lightboxNavItems.length) % lightboxNavItems.length
-    setLightboxItem(lightboxNavItems[idx])
+  const paused = autoPaused || touchHold
+  const useMarquee = !prefersReducedMotion && row.cards.length > 1
+  const displayCards = useMarquee ? [...row.cards, ...row.cards] : row.cards
+
+  if (!useMarquee) {
+    return (
+      <div className="space-y-4">
+        <h3 className="font-heading text-lg font-semibold tracking-tight text-plum/90 dark:text-pearl sm:text-xl">
+          {row.heading[language]}
+        </h3>
+        <div
+          className="homepage-portfolio-scroll flex items-stretch gap-4 overflow-x-auto pb-1 snap-x snap-mandatory md:gap-5"
+          data-homepage-row={row.category}
+        >
+          {row.cards.map((card) => (
+            <FeaturedCard
+              key={card.key}
+              card={card}
+              language={language}
+              onOpenLightbox={onOpenLightbox}
+            />
+          ))}
+        </div>
+      </div>
+    )
   }
-
-  const goLightboxNext = () => {
-    if (!lightboxItem || lightboxNavItems.length < 2) return
-    const i = lightboxNavItems.findIndex((x) => x.key === lightboxItem.key)
-    const idx = i < 0 ? 0 : (i + 1) % lightboxNavItems.length
-    setLightboxItem(lightboxNavItems[idx])
-  }
-
-  // If no service category is publicly visible, skip the entire section.
-  if (enabledCategorySet.size === 0) return null
 
   return (
-    <section id="portfolio" className="section-with-bg relative overflow-x-clip px-4 py-10 sm:px-6 sm:py-12 md:px-8 md:py-14">
-      {/* I8E-3C: samo homepage — pozadina je globalni canvas (body::before); bez sky/wash „ploče“. */}
-      <div className="max-w-7xl mx-auto min-w-0 relative z-10">
-        {/* Section Header */}
-        <div className="mb-5 text-center sm:mb-6">
+    <div className="space-y-4">
+      <h3 className="font-heading text-lg font-semibold tracking-tight text-plum/90 dark:text-pearl sm:text-xl">
+        {row.heading[language]}
+      </h3>
+
+      <div
+        ref={rowRef}
+        data-homepage-row={row.category}
+        data-coarse-pointer={isCoarse ? 'true' : 'false'}
+        data-paused={paused ? 'true' : 'false'}
+        data-marquee-dir={direction}
+        onPointerDown={() => {
+          if (isCoarse) setTouchHold(true)
+        }}
+        onPointerUp={() => setTouchHold(false)}
+        onPointerCancel={() => setTouchHold(false)}
+        className={
+          isCoarse && paused
+            ? 'homepage-portfolio-marquee-row homepage-portfolio-scroll relative overflow-x-auto overflow-y-visible snap-x snap-mandatory'
+            : 'homepage-portfolio-marquee-row relative overflow-x-hidden overflow-y-visible'
+        }
+      >
+        <div
+          className="homepage-portfolio-marquee-track isolate flex w-max items-stretch gap-4 md:gap-5"
+          style={{
+            animationDuration: `${isCoarse ? MARQUEE_DURATION_COARSE_SEC : MARQUEE_DURATION_SEC}s`,
+          }}
+        >
+          {displayCards.map((card, index) => (
+            <FeaturedCard
+              key={`${card.key}-${index}`}
+              card={card}
+              language={language}
+              onOpenLightbox={onOpenLightbox}
+            />
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+interface FeaturedCardProps {
+  card: HomepagePortfolioCard
+  language: 'hr' | 'en'
+  onOpenLightbox: (card: HomepagePortfolioCard) => void
+}
+
+function FeaturedCardMedia({
+  card,
+  language,
+}: {
+  card: HomepagePortfolioCard
+  language: 'hr' | 'en'
+}) {
+  const images =
+    card.images.length > 0
+      ? card.images
+      : card.imageUrl
+        ? [{ url: card.imageUrl, alt: card.imageAlt ?? '' }]
+        : []
+  const [index, setIndex] = useState(0)
+  const touchStartX = useRef<number | null>(null)
+  const isLrc = card.category === 'lrc'
+
+  useEffect(() => {
+    setIndex(0)
+  }, [card.key, images.length])
+
+  const safeIndex = images.length === 0 ? 0 : ((index % images.length) + images.length) % images.length
+  const current = images[safeIndex]
+  const multi = images.length > 1
+
+  function go(delta: number) {
+    if (!multi) return
+    setIndex((i) => (i + delta + images.length) % images.length)
+  }
+
+  function stopNav(e: SyntheticEvent) {
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
+  return (
+    <div
+      className="relative aspect-[4/3] w-full shrink-0 overflow-hidden border-b border-amethyst/[0.14] dark:border-lavender/10"
+      onClick={multi ? stopNav : undefined}
+      onPointerDown={
+        multi
+          ? (e) => {
+              touchStartX.current = e.clientX
+            }
+          : undefined
+      }
+      onPointerUp={
+        multi
+          ? (e) => {
+              const start = touchStartX.current
+              touchStartX.current = null
+              if (start == null) return
+              const dx = e.clientX - start
+              if (Math.abs(dx) < 36) return
+              stopNav(e)
+              go(dx < 0 ? 1 : -1)
+            }
+          : undefined
+      }
+      onPointerCancel={() => {
+        touchStartX.current = null
+      }}
+    >
+      {current && isLrc ? (
+        <LrcFramedPhoto
+          src={current.url}
+          alt={current.alt}
+          bottomSafe={multi}
+          className="absolute inset-0 h-full w-full"
+        />
+      ) : current ? (
+        <img
+          src={current.url}
+          alt={current.alt}
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+        />
+      ) : (
+        <>
+          <div className="absolute inset-0 bg-gradient-to-br from-lavender/30 via-amethyst/20 to-lavender/30 dark:from-lavender/15 dark:via-amethyst/10 dark:to-lavender/15" />
+          <div className="absolute inset-0 flex flex-col items-center justify-center">
+            <span className="text-3xl opacity-60 dark:opacity-50" aria-hidden>
+              {categoryIcons[card.category]}
+            </span>
+            <p className="mt-1 text-[10px] font-medium text-plum/70 dark:text-pearl/50 sm:text-xs">
+              {translations.placeholder[language]}
+            </p>
+          </div>
+        </>
+      )}
+
+      {multi ? (
+        <>
+          <button
+            type="button"
+            aria-label={language === 'hr' ? 'Prethodna fotografija' : 'Previous photo'}
+            className="absolute left-1.5 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-sm text-white backdrop-blur-sm transition hover:bg-black/60"
+            onClick={(e) => {
+              stopNav(e)
+              go(-1)
+            }}
+            onPointerDown={stopNav}
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            aria-label={language === 'hr' ? 'Sljedeća fotografija' : 'Next photo'}
+            className="absolute right-1.5 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/45 text-sm text-white backdrop-blur-sm transition hover:bg-black/60"
+            onClick={(e) => {
+              stopNav(e)
+              go(1)
+            }}
+            onPointerDown={stopNav}
+          >
+            ›
+          </button>
+          <div
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex items-end justify-center bg-transparent pb-1.5 sm:pb-2"
+            role="tablist"
+            aria-label={language === 'hr' ? 'Fotografije proizvoda' : 'Product photos'}
+          >
+            {images.map((img, i) => {
+              const active = i === safeIndex
+              return (
+                <button
+                  key={img.url}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  aria-label={
+                    language === 'hr'
+                      ? `Fotografija ${i + 1} od ${images.length}`
+                      : `Photo ${i + 1} of ${images.length}`
+                  }
+                  aria-current={active ? true : undefined}
+                  className="pointer-events-auto !min-h-10 !min-w-8 flex h-10 w-8 shrink-0 items-center justify-center bg-transparent sm:!min-h-8 sm:!min-w-6 sm:h-8 sm:w-6"
+                  onClick={(e) => {
+                    stopNav(e)
+                    setIndex(i)
+                  }}
+                  onPointerDown={stopNav}
+                >
+                  <span
+                    className={`rounded-full transition ${
+                      active
+                        ? 'h-1.5 w-1.5 shadow-[0_0_0_2px_rgba(90,47,230,0.28)] dark:bg-lavender dark:shadow-[0_0_0_2px_rgba(189,166,255,0.35)]'
+                        : 'h-1.5 w-1.5 bg-plum/45 dark:bg-pearl/55'
+                    }`}
+                    style={
+                      active
+                        ? { backgroundColor: 'var(--clr-primary-dark, #5A2FE6)' }
+                        : undefined
+                    }
+                  />
+                </button>
+              )
+            })}
+          </div>
+        </>
+      ) : null}
+    </div>
+  )
+}
+
+function FeaturedCard({ card, language, onOpenLightbox }: FeaturedCardProps) {
+  const badgeLabel = homepageBadgeLabel(card.badge, language)
+  const cardClassName = `
+    surface-premium group flex h-auto min-h-full w-[min(82vw,260px)] shrink-0 snap-start flex-col self-stretch overflow-hidden rounded-2xl text-left
+    transition-all duration-300 hover:-translate-y-0.5 md:w-[min(28vw,300px)] lg:w-[min(24vw,320px)]
+  `
+
+  const body = (
+    <div className="flex min-h-0 flex-1 flex-col gap-1.5 px-3 pb-3 pt-2.5 sm:gap-2 sm:px-3.5 sm:pb-3.5 sm:pt-3">
+      <h4 className="min-h-[2.5em] text-xs font-semibold leading-snug text-plum/90 dark:text-pearl group-hover:text-amethyst dark:group-hover:text-lavender sm:min-h-[2.5em] sm:text-sm">
+        {card.title}
+      </h4>
+      <div className="mt-auto flex min-h-[1.375rem] items-end">
+        {badgeLabel ? (
+          <span className="inline-flex w-fit max-w-full items-center rounded-full border border-amethyst/25 bg-amethyst/10 px-2 py-0.5 text-[10px] font-semibold text-amethyst dark:border-lavender/25 dark:bg-lavender/15 dark:text-lavender sm:text-[11px]">
+            {badgeLabel}
+          </span>
+        ) : null}
+      </div>
+    </div>
+  )
+
+  const multi = card.images.length > 1
+
+  // Multi-image cards: media is outside the Link so swipe/dots never open LRC upit.
+  if (card.href && multi) {
+    const isExternal = /^https?:\/\//i.test(card.href)
+    return (
+      <article data-homepage-card className={cardClassName}>
+        <FeaturedCardMedia card={card} language={language} />
+        {isExternal ? (
+          <a
+            href={card.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex min-h-0 flex-1 flex-col cursor-pointer"
+          >
+            {body}
+          </a>
+        ) : (
+          <Link to={card.href} className="flex min-h-0 flex-1 flex-col cursor-pointer">
+            {body}
+          </Link>
+        )}
+      </article>
+    )
+  }
+
+  const inner = (
+    <>
+      <FeaturedCardMedia card={card} language={language} />
+      {body}
+    </>
+  )
+
+  if (card.href) {
+    const isExternal = /^https?:\/\//i.test(card.href)
+    if (isExternal) {
+      return (
+        <a
+          data-homepage-card
+          href={card.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`${cardClassName} cursor-pointer`}
+        >
+          {inner}
+        </a>
+      )
+    }
+    return (
+      <Link data-homepage-card to={card.href} className={`${cardClassName} cursor-pointer`}>
+        {inner}
+      </Link>
+    )
+  }
+
+  return (
+    <button
+      data-homepage-card
+      type="button"
+      className={`${cardClassName} cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[--color-primary] focus-visible:ring-offset-2 dark:focus-visible:ring-lavender/60 dark:focus-visible:ring-offset-slate-900`}
+      onClick={() => onOpenLightbox(card)}
+      aria-label={
+        language === 'hr' ? `Otvori povećani prikaz: ${card.title}` : `Open enlarged preview: ${card.title}`
+      }
+    >
+      {inner}
+    </button>
+  )
+}
+
+export default function PortfolioSection({ language }: PortfolioSectionProps) {
+  usePublicDepartmentVisibility()
+  const { rows, loading } = useHomepagePortfolio(language)
+  const [lightboxCard, setLightboxCard] = useState<HomepagePortfolioCard | null>(null)
+  const prefersReducedMotion = usePrefersReducedMotion()
+  const isCoarse = useCoarsePointer()
+  const [autoPaused, setAutoPaused] = useState(false)
+
+  const lightboxNavCards = rows.flatMap((r) => r.cards.filter((c) => c.imageUrl))
+  const showLightboxNav = lightboxNavCards.length > 1
+
+  const pauseCopy = autoPaused ? translations.resume[language] : translations.pause[language]
+
+  const categoryLabelFor = (cat: HomepagePortfolioCard['category']) => {
+    if (language === 'hr') {
+      return cat === 'lrc' ? 'LRC' : cat === 'interiors' ? 'Interijeri' : 'Web Atelier'
+    }
+    return cat === 'lrc' ? 'LRC' : cat === 'interiors' ? 'Interiors' : 'Web Atelier'
+  }
+
+  const goLightboxPrev = useCallback(() => {
+    if (!lightboxCard || lightboxNavCards.length < 2) return
+    const i = lightboxNavCards.findIndex((x) => x.key === lightboxCard.key)
+    const idx = i < 0 ? lightboxNavCards.length - 1 : (i - 1 + lightboxNavCards.length) % lightboxNavCards.length
+    setLightboxCard(lightboxNavCards[idx])
+  }, [lightboxCard, lightboxNavCards])
+
+  const goLightboxNext = useCallback(() => {
+    if (!lightboxCard || lightboxNavCards.length < 2) return
+    const i = lightboxNavCards.findIndex((x) => x.key === lightboxCard.key)
+    const idx = i < 0 ? 0 : (i + 1) % lightboxNavCards.length
+    setLightboxCard(lightboxNavCards[idx])
+  }, [lightboxCard, lightboxNavCards])
+
+  if (!loading && rows.length === 0) return null
+
+  return (
+    <section
+      id="portfolio"
+      className="section-with-bg relative overflow-x-clip px-4 py-10 sm:px-6 sm:py-12 md:px-8 md:py-14"
+    >
+      <style>{`
+        @keyframes homepage-portfolio-marquee {
+          0% { transform: translateX(0); }
+          100% { transform: translateX(-50%); }
+        }
+        .homepage-portfolio-marquee-track {
+          animation-name: homepage-portfolio-marquee;
+          animation-timing-function: linear;
+          animation-iteration-count: infinite;
+          will-change: transform;
+        }
+        .homepage-portfolio-marquee-row[data-marquee-dir="right"] .homepage-portfolio-marquee-track {
+          animation-direction: reverse;
+        }
+        @media (hover: hover) and (pointer: fine) {
+          .homepage-portfolio-marquee-row:hover .homepage-portfolio-marquee-track {
+            animation-play-state: paused;
+          }
+        }
+        .homepage-portfolio-marquee-row:not([data-coarse-pointer="true"]):focus-within .homepage-portfolio-marquee-track {
+          animation-play-state: paused;
+        }
+        .homepage-portfolio-marquee-row[data-paused="true"] .homepage-portfolio-marquee-track {
+          animation-play-state: paused;
+        }
+        .homepage-portfolio-marquee-row[data-coarse-pointer="true"]:not([data-paused="true"]) .homepage-portfolio-marquee-track {
+          animation-play-state: running;
+        }
+        .homepage-portfolio-scroll {
+          -ms-overflow-style: none;
+          scrollbar-width: none;
+        }
+        .homepage-portfolio-scroll::-webkit-scrollbar {
+          display: none;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .homepage-portfolio-marquee-track {
+            animation: none !important;
+            transform: none !important;
+          }
+        }
+      `}</style>
+
+      <div className="relative z-10 mx-auto min-w-0 max-w-7xl">
+        <div className="mb-8 text-center sm:mb-10">
           <h2 className="mb-3 font-heading text-2xl font-bold tracking-tight text-balance text-plum/90 dark:text-pearl sm:mb-3 sm:text-3xl md:text-4xl">
             {translations.title[language]}
           </h2>
@@ -157,132 +535,41 @@ export default function PortfolioSection({ language }: PortfolioSectionProps) {
           </p>
         </div>
 
-        {/* Category filters: “Svi” + LRC → Interijeri → Web Atelier when 2+ categories; hidden for a single category */}
-        {showCategoryFilters ? (
-        <div className="mb-5 flex flex-wrap justify-center gap-2.5 sm:mb-6 sm:gap-3">
-          {visibleFilterCategories.map((category) => (
+        {!prefersReducedMotion ? (
+          <div className="mb-5 flex justify-center sm:mb-6">
             <button
-              key={category}
-              onClick={() => setSelectedCategory(category)}
-              className={`
-                px-5 py-2.5 rounded-full text-sm font-medium
-                transition-all duration-300 border
-                ${selectedCategory === category
-                  ? 'bg-amethyst text-white border-amethyst shadow-[0_0_20px_rgba(110,68,255,0.4)] dark:shadow-[0_0_25px_rgba(189,166,255,0.35)]'
-                  : 'bg-white/60 dark:bg-white/8 border-amethyst/20 dark:border-lavender/15 text-plum/90 dark:text-pearl hover:bg-amethyst/10 dark:hover:bg-lavender/10 hover:text-plum dark:hover:text-pearl'
-                }
-              `}
+              type="button"
+              className={
+                isCoarse
+                  ? 'inline-flex min-h-[40px] min-w-[6.5rem] items-center justify-center rounded-full border border-amethyst/25 bg-white/75 px-4 py-2 text-xs font-semibold tracking-wide text-plum/90 shadow-sm backdrop-blur-sm transition hover:border-amethyst/40 dark:border-lavender/22 dark:bg-white/[0.09] dark:text-pearl/92 dark:hover:border-lavender/35'
+                  : 'inline-flex min-h-[36px] min-w-[6.5rem] items-center justify-center rounded-full border border-amethyst/20 bg-white/60 px-3.5 py-1.5 text-xs font-semibold tracking-wide text-plum/80 shadow-sm backdrop-blur-sm transition hover:border-amethyst/35 dark:border-lavender/18 dark:bg-white/[0.07] dark:text-pearl/85'
+              }
+              aria-pressed={autoPaused}
+              aria-label={pauseCopy.aria}
+              onClick={() => setAutoPaused((v) => !v)}
             >
-              {translations.categories[language][category === 'all' ? 0 : category === 'lrc' ? 1 : category === 'interiors' ? 2 : 3]}
+              {pauseCopy.label}
             </button>
-          ))}
-        </div>
+          </div>
         ) : null}
 
-        {/* Portfolio Grid — compact cards, centered block under heading/filters */}
-        <div className="mx-auto w-full max-w-6xl">
-          <div
-            className={`${gridClasses} ${
-              portfolioLoading ? 'opacity-95' : 'opacity-100'
-            }`}
-            aria-busy={portfolioLoading}
-          >
-          {filteredItems.map((item, index) => {
-            const isFallbackItem = item.key.startsWith('fallback-')
-
-            const cardClassName = `
-                  surface-premium group flex h-full flex-col overflow-hidden rounded-2xl text-left
-                  transition-all duration-300 hover:-translate-y-0.5
-                  ${isFallbackItem ? 'cursor-default' : 'cursor-pointer'}`
-            const cardStyle = { animationDelay: `${index * 50}ms` } as const
-
-            const categoryChipLabel =
-              translations.categories[language][
-                item.category === 'lrc' ? 1 : item.category === 'interiors' ? 2 : 3
-              ]
-
-            const cardInner = (
-              <>
-                <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden border-b border-amethyst/[0.14] dark:border-lavender/10">
-                  {item.imageUrl ? (
-                    <img
-                      src={item.imageUrl}
-                      alt={item.imageAlt ?? ''}
-                      loading="lazy"
-                      decoding="async"
-                      draggable={false}
-                      className="absolute inset-0 h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
-                    />
-                  ) : (
-                    <>
-                      <div className="absolute inset-0 bg-gradient-to-br from-lavender/30 via-amethyst/20 to-lavender/30 dark:from-lavender/15 dark:via-amethyst/10 dark:to-lavender/15" />
-                      <div className="absolute inset-0 flex flex-col items-center justify-center">
-                        <span
-                          className="text-3xl opacity-60 transition-transform duration-300 group-hover:scale-105 dark:opacity-50"
-                          aria-hidden
-                        >
-                          {categoryIcons[item.category]}
-                        </span>
-                        <p className="mt-1 text-[10px] font-medium text-plum/70 dark:text-pearl/50 sm:text-xs">
-                          {translations.placeholder[language]}
-                        </p>
-                      </div>
-                    </>
-                  )}
-                </div>
-                <div className="flex min-h-0 flex-1 flex-col gap-2 p-3 sm:p-3.5">
-                  <h3 className="line-clamp-2 text-xs font-semibold leading-snug text-plum/90 transition-colors dark:text-pearl group-hover:text-amethyst dark:group-hover:text-lavender sm:text-sm">
-                    {item.title}
-                  </h3>
-                  <span className="mt-auto inline-flex w-fit max-w-full items-center gap-1 rounded-full border border-amethyst/20 bg-gradient-to-r from-amethyst/15 to-lavender/15 px-2 py-0.5 text-[10px] font-semibold text-amethyst dark:border-lavender/20 dark:from-amethyst/25 dark:to-lavender/20 dark:text-lavender sm:text-[11px]">
-                    <span className="shrink-0 text-xs" aria-hidden>
-                      {categoryIcons[item.category]}
-                    </span>
-                    <span className="truncate">{categoryChipLabel}</span>
-                  </span>
-                </div>
-              </>
-            )
-
-            if (isFallbackItem) {
-              return (
-                <div key={item.key} className={cardClassName} style={cardStyle}>
-                  {cardInner}
-                </div>
-              )
-            }
-
-            return (
-              <button
-                key={item.key}
-                type="button"
-                className={`${cardClassName} w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[--color-primary] focus-visible:ring-offset-2 dark:focus-visible:ring-lavender/60 dark:focus-visible:ring-offset-slate-900`}
-                style={cardStyle}
-                onClick={() => setLightboxItem(item)}
-                aria-label={
-                  language === 'hr'
-                    ? `Otvori povećani prikaz: ${item.title}`
-                    : `Open enlarged preview: ${item.title}`
-                }
-              >
-                {cardInner}
-              </button>
-            )
-          })}
-          </div>
+        <div
+          className={`mx-auto max-w-6xl space-y-10 sm:space-y-12 ${loading ? 'opacity-90' : 'opacity-100'}`}
+          aria-busy={loading}
+        >
+          {rows.map((row) => (
+            <FeaturedRow
+              key={row.category}
+              row={row}
+              language={language}
+              onOpenLightbox={setLightboxCard}
+              prefersReducedMotion={prefersReducedMotion}
+              autoPaused={autoPaused}
+            />
+          ))}
         </div>
 
-        {/* Empty State */}
-        {filteredItems.length === 0 && (
-          <div className="text-center py-12">
-            <p className="text-plum/80 dark:text-pearl/60 text-lg">
-              {language === 'hr' ? 'Nema projekata u ovoj kategoriji.' : 'No projects in this category.'}
-            </p>
-          </div>
-        )}
-
-        {/* Conversion CTA — after portfolio grid */}
-        <div className="mx-auto mt-8 max-w-xl sm:mt-10" aria-labelledby="portfolio-cta-heading">
+        <div className="mx-auto mt-10 max-w-xl sm:mt-12" aria-labelledby="portfolio-cta-heading">
           <div className="surface-premium rounded-2xl p-6 text-center sm:p-8">
             <h3
               id="portfolio-cta-heading"
@@ -290,7 +577,7 @@ export default function PortfolioSection({ language }: PortfolioSectionProps) {
             >
               {translations.portfolioCta.heading[language]}
             </h3>
-            <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-plum/78 dark:text-pearl/72 sm:mt-4 sm:text-[0.9375rem] sm:leading-relaxed">
+            <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-plum/78 dark:text-pearl/72 sm:mt-4 sm:text-[0.9375rem]">
               {translations.portfolioCta.subline[language]}
             </p>
             <Link
@@ -303,22 +590,22 @@ export default function PortfolioSection({ language }: PortfolioSectionProps) {
         </div>
       </div>
 
-      {lightboxItem?.imageUrl && typeof document !== 'undefined'
+      {lightboxCard?.imageUrl && typeof document !== 'undefined'
         ? createPortal(
             <PortfolioImageLightbox
               language={language}
-              imageUrl={lightboxItem.imageUrl}
-              imageAlt={lightboxItem.imageAlt ?? lightboxItem.title}
-              title={lightboxItem.title}
-              description={lightboxItem.description}
+              imageUrl={lightboxCard.imageUrl}
+              imageAlt={lightboxCard.imageAlt ?? lightboxCard.title}
+              title={lightboxCard.title}
+              description={lightboxCard.description}
               showNav={showLightboxNav}
-              onClose={() => setLightboxItem(null)}
+              onClose={() => setLightboxCard(null)}
               onPrev={goLightboxPrev}
               onNext={goLightboxNext}
               badge={
                 <span className="portfolio-lightbox-badge inline-flex max-w-full shrink-0 items-center justify-center gap-1.5 rounded-full border border-lavender/40 bg-lavender/15 px-3 py-1.5 text-xs font-semibold text-white sm:text-sm">
-                  <span className="shrink-0">{categoryIcons[lightboxItem.category]}</span>
-                  <span>{categoryLabelFor(lightboxItem.category)}</span>
+                  <span className="shrink-0">{categoryIcons[lightboxCard.category]}</span>
+                  <span>{categoryLabelFor(lightboxCard.category)}</span>
                 </span>
               }
             />,

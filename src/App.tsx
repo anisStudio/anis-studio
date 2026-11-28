@@ -40,6 +40,7 @@ const PublicProjectVrPage = lazy(() => import('./pages/PublicProjectVrPage'))
 const AdminLoginPage = lazy(() => import('./pages/AdminLoginPage'))
 const AdminSettingsPage = lazy(() => import('./pages/AdminSettingsPage'))
 const AdminLrcProductsPage = lazy(() => import('./pages/AdminLrcProductsPage'))
+const AdminLrcHomepageImagesPage = lazy(() => import('./pages/AdminLrcHomepageImagesPage'))
 const AdminLrcInquiriesPage = lazy(() => import('./pages/AdminLrcInquiriesPage'))
 const AdminInteriorsProjectsPage = lazy(() => import('./pages/AdminInteriorsProjectsPage'))
 const AdminInteriorsProjectDetailPage = lazy(
@@ -297,6 +298,7 @@ function AnimatedRoutes({
             <Route path="settings" element={<AdminSettingsPage />} />
             <Route path="preview" element={<AdminSitePreviewPage />} />
             <Route path="lrc-products" element={<AdminLrcProductsPage />} />
+            <Route path="lrc-homepage-images" element={<AdminLrcHomepageImagesPage />} />
             <Route path="lrc-inquiries" element={<AdminLrcInquiriesPage />} />
             <Route path="interiors-projects" element={<AdminInteriorsProjectsPage />} />
             <Route path="interiors-projects/:id" element={<AdminInteriorsProjectDetailPage />} />

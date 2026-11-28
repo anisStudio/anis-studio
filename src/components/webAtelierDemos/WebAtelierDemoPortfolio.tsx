@@ -1,38 +1,16 @@
 import { Link } from 'react-router-dom'
 import { trackEvent } from '../../lib/analytics'
-import { WEB_ATELIER_DEMOS, demoBannerText, type WebAtelierDemoSlug } from '../../lib/webAtelierDemos'
+import { WEB_ATELIER_DEMOS, demoBannerText } from '../../lib/webAtelierDemos'
 import { DEMO_PHOTO_PUBLIC_DIR } from './photoSlot'
+import { CARD_COVERS } from './webAtelierDemoCovers'
 import './webAtelierDemos.css'
+
+export { CARD_COVERS } from './webAtelierDemoCovers'
 
 interface Props {
   language: 'hr' | 'en'
   /** Public pages keep the inquiry link. DEV preview passes false. */
   enableInquiryLinks?: boolean
-}
-
-/** Real page screenshots for the three portfolio cards. Kept at 16:10 to match the card frame. */
-const CARD_COVERS: Record<WebAtelierDemoSlug, { file: string; alt: { hr: string; en: string } }> = {
-  cvjecarna: {
-    file: 'wa-demo-cvjecarna.webp',
-    alt: {
-      hr: 'Snimka demo stranice Cvjećarnica — START',
-      en: 'Screenshot of the Florist — START demo page',
-    },
-  },
-  grooming: {
-    file: 'wa-demo-grooming.webp',
-    alt: {
-      hr: 'Snimka demo stranice Salon za njegu ljubimaca — PRO',
-      en: 'Screenshot of the Pet grooming salon — PRO demo page',
-    },
-  },
-  interijeri: {
-    file: 'wa-demo-interijeri.webp',
-    alt: {
-      hr: 'Snimka demo stranice Studio interijera — PREMIUM',
-      en: 'Screenshot of the Interior studio — PREMIUM demo page',
-    },
-  },
 }
 
 export function WebAtelierDemoPortfolio({ language, enableInquiryLinks = true }: Props) {

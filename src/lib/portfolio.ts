@@ -1,4 +1,14 @@
-import { supabase, isSupabaseConfigured } from './supabase'
+import {
+  featuredPeersForHomepageReorder as featuredPeersForHomepageReorderCore,
+  selectHomepageRows as selectHomepageRowsCore,
+} from './homepagePortfolioCore.ts'
+import type {
+  PortfolioBadgeType,
+  PortfolioCategory,
+  PortfolioHomepageSet,
+  PortfolioItem,
+} from './homepagePortfolioTypes.ts'
+import { supabase, isSupabaseConfigured } from './supabase.ts'
 
 const PORTFOLIO_BUCKET = 'portfolio-images'
 const TABLE = 'portfolio_items'
@@ -6,30 +16,12 @@ const TABLE = 'portfolio_items'
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024
 const ALLOWED_IMAGE_MIME = new Set(['image/jpeg', 'image/png', 'image/webp'])
 
-export type PortfolioCategory = 'lrc' | 'interiors' | 'web-atelier'
-
-export interface PortfolioItem {
-  id: string
-  created_at: string
-  updated_at: string
-  title: string
-  title_en: string | null
-  description: string | null
-  description_en: string | null
-  category: PortfolioCategory
-  tags: string[]
-  image_url: string | null
-  image_path: string | null
-  image_alt: string | null
-  image_alt_en: string | null
-  display_order: number
-  is_visible: boolean
-  project_link: string | null
-  client_name: string | null
-  year_completed: number | null
-  created_by: string | null
-  updated_by: string | null
-}
+export type {
+  PortfolioBadgeType,
+  PortfolioCategory,
+  PortfolioHomepageSet,
+  PortfolioItem,
+} from './homepagePortfolioTypes.ts'
 
 /** Fields accepted on create/update (caller sets `title` + `category` for create). */
 export type PortfolioItemInput = {
@@ -45,6 +37,10 @@ export type PortfolioItemInput = {
   image_alt_en?: string | null
   display_order?: number
   is_visible?: boolean
+  is_homepage_featured?: boolean
+  homepage_order?: number
+  badge_type?: PortfolioBadgeType
+  homepage_set?: PortfolioHomepageSet
   project_link?: string | null
   client_name?: string | null
   year_completed?: number | null
@@ -82,6 +78,24 @@ function isPortfolioCategory(v: string): v is PortfolioCategory {
   return v === 'lrc' || v === 'interiors' || v === 'web-atelier'
 }
 
+function isBadgeType(v: string): v is PortfolioBadgeType {
+  return v === 'none' || v === 'made_to_order' || v === 'demo'
+}
+
+function isHomepageSet(v: string): v is PortfolioHomepageSet {
+  return v === 'default' || v === 'christmas'
+}
+
+function normalizeBadgeType(raw: unknown): PortfolioBadgeType {
+  const v = String(raw ?? 'none')
+  return isBadgeType(v) ? v : 'none'
+}
+
+function normalizeHomepageSet(raw: unknown): PortfolioHomepageSet {
+  const v = String(raw ?? 'default')
+  return isHomepageSet(v) ? v : 'default'
+}
+
 /** Strip paths; keep letters, numbers, dot, hyphen, underscore; fallback "image". */
 export function sanitizePortfolioFileName(name: string): string {
   const base = name.replace(/^.*[/\\]/, '')
@@ -105,6 +119,28 @@ export async function fetchPublicPortfolioItems(): Promise<PortfolioItem[]> {
 
   if (error) {
     throw formatSupabaseError('Dohvat javnog portfelja', error.message)
+  }
+
+  return (data ?? []).map(normalizePortfolioRow)
+}
+
+/**
+ * Public homepage featured rows: visible + featured, homepage_order desc.
+ */
+export async function fetchHomepageFeaturedPortfolioItems(): Promise<PortfolioItem[]> {
+  const client = requireClient()
+
+  const { data, error } = await client
+    .from(TABLE)
+    .select('*')
+    .eq('is_visible', true)
+    .eq('is_homepage_featured', true)
+    .order('homepage_order', { ascending: false })
+    .order('display_order', { ascending: false })
+    .order('created_at', { ascending: false })
+
+  if (error) {
+    throw formatSupabaseError('Dohvat istaknutih naslovnica', error.message)
   }
 
   return (data ?? []).map(normalizePortfolioRow)
@@ -152,6 +188,10 @@ export async function createPortfolioItem(
     image_alt_en: input.image_alt_en ?? null,
     display_order: input.display_order ?? 0,
     is_visible: input.is_visible ?? true,
+    is_homepage_featured: input.is_homepage_featured ?? false,
+    homepage_order: input.homepage_order ?? 0,
+    badge_type: input.badge_type ?? 'none',
+    homepage_set: input.homepage_set ?? 'default',
     project_link: input.project_link ?? null,
     client_name: input.client_name ?? null,
     year_completed: input.year_completed ?? null,
@@ -188,6 +228,12 @@ export async function updatePortfolioItem(
 
   if ('category' in patch && typeof patch.category === 'string' && !isPortfolioCategory(patch.category)) {
     throw new Error('Nevažeća kategorija. Dozvoljeno: lrc, interiors, web-atelier.')
+  }
+  if ('badge_type' in patch && typeof patch.badge_type === 'string' && !isBadgeType(patch.badge_type)) {
+    throw new Error('Nevažeći badge. Dozvoljeno: none, made_to_order, demo.')
+  }
+  if ('homepage_set' in patch && typeof patch.homepage_set === 'string' && !isHomepageSet(patch.homepage_set)) {
+    throw new Error('Nevažeći homepage set. Dozvoljeno: default, christmas.')
   }
 
   const { data, error } = await client
@@ -264,6 +310,60 @@ function computeAdjacentDisplayOrderPatch(
   }
   return [{ id: cur.id, display_order: other.display_order - 1 }]
 }
+
+export type HomepageAdjacentReorderDirection = 'up' | 'down'
+
+function computeAdjacentHomepageOrderPatch(
+  sorted: PortfolioItem[],
+  index: number,
+  direction: HomepageAdjacentReorderDirection
+): { id: string; homepage_order: number }[] | null {
+  if (direction === 'up') {
+    if (index <= 0) return null
+    const cur = sorted[index]
+    const other = sorted[index - 1]
+    if (cur.homepage_order !== other.homepage_order) {
+      return [
+        { id: cur.id, homepage_order: other.homepage_order },
+        { id: other.id, homepage_order: cur.homepage_order },
+      ]
+    }
+    return [{ id: cur.id, homepage_order: other.homepage_order + 1 }]
+  }
+
+  if (index >= sorted.length - 1) return null
+  const cur = sorted[index]
+  const other = sorted[index + 1]
+  if (cur.homepage_order !== other.homepage_order) {
+    return [
+      { id: cur.id, homepage_order: other.homepage_order },
+      { id: other.id, homepage_order: cur.homepage_order },
+    ]
+  }
+  return [{ id: cur.id, homepage_order: other.homepage_order - 1 }]
+}
+
+/**
+ * Admin: swap homepage_order among featured peers (same category + homepage_set).
+ */
+export async function applyAdminHomepageAdjacentOrder(
+  sortedFeaturedPeers: PortfolioItem[],
+  index: number,
+  direction: HomepageAdjacentReorderDirection
+): Promise<void> {
+  const patch = computeAdjacentHomepageOrderPatch(sortedFeaturedPeers, index, direction)
+  if (!patch) return
+
+  for (const { id, homepage_order } of patch) {
+    await updatePortfolioItem(id, { homepage_order })
+  }
+}
+
+export {
+  featuredPeersForHomepageReorderCore as featuredPeersForHomepageReorder,
+  selectHomepageRowsCore as selectHomepageRows,
+}
+export type { SelectHomepageRowsOptions } from './homepagePortfolioCore.ts'
 
 export interface PortfolioImageUploadResult {
   publicUrl: string
@@ -396,6 +496,10 @@ function normalizePortfolioRow(row: Record<string, unknown>): PortfolioItem {
     image_alt_en: row.image_alt_en != null ? String(row.image_alt_en) : null,
     display_order: Number(row.display_order ?? 0),
     is_visible: Boolean(row.is_visible),
+    is_homepage_featured: Boolean(row.is_homepage_featured ?? false),
+    homepage_order: Number(row.homepage_order ?? 0),
+    badge_type: normalizeBadgeType(row.badge_type),
+    homepage_set: normalizeHomepageSet(row.homepage_set),
     project_link: row.project_link != null ? String(row.project_link) : null,
     client_name: row.client_name != null ? String(row.client_name) : null,
     year_completed: (() => {
