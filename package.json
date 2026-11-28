@@ -37,6 +37,7 @@
     "smart-calendar:test": "node --experimental-strip-types scripts/test-smart-booking.ts",
     "admin-preview:test": "node --experimental-strip-types scripts/test-admin-preview-access.ts",
     "public-visibility:test": "node --experimental-strip-types scripts/test-public-department-visibility.ts",
+    "homepage-featured:test": "node --experimental-strip-types scripts/test-homepage-featured-portfolio.ts",
     "lrc-webshop:test": "node --experimental-strip-types scripts/test-lrc-webshop.ts",
     "lrc-catalog:test": "node --experimental-strip-types scripts/test-lrc-catalog.ts",
     "admin-auth:test": "node --experimental-strip-types scripts/test-admin-auth-diagnostics.ts",

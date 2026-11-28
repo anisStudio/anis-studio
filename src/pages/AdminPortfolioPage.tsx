@@ -1,18 +1,24 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import toast from 'react-hot-toast'
 import { TableSkeleton } from '../components/Skeleton'
+import { HOMEPAGE_TARGETS, countFeaturedByCategory } from '../lib/homepagePortfolio'
 import {
+  applyAdminHomepageAdjacentOrder,
   applyAdminPortfolioAdjacentOrder,
   createPortfolioItem,
   deletePortfolioImage,
   deletePortfolioItem,
+  featuredPeersForHomepageReorder,
   fetchAdminPortfolioItems,
   updatePortfolioItem,
   uploadPortfolioImage,
+  type PortfolioBadgeType,
   type PortfolioCategory,
+  type PortfolioHomepageSet,
   type PortfolioItem,
   type PortfolioItemInput,
 } from '../lib/portfolio'
+import { useSettings } from '../hooks/useSettings'
 
 const CATEGORY_OPTIONS: { value: PortfolioCategory; label: string }[] = [
   { value: 'lrc', label: 'LRC' },
@@ -37,8 +43,23 @@ function emptyForm(category: PortfolioCategory = 'interiors'): PortfolioFormDraf
     project_link: '',
     client_name: '',
     year_completed_input: '',
+    is_homepage_featured: false,
+    homepage_order: 0,
+    badge_type: 'none',
+    homepage_set: 'default',
   }
 }
+
+const BADGE_OPTIONS: { value: PortfolioBadgeType; label: string }[] = [
+  { value: 'none', label: 'Bez oznake' },
+  { value: 'made_to_order', label: 'Izrada po narudžbi → /lrc/upit' },
+  { value: 'demo', label: 'Demo stranica' },
+]
+
+const HOMEPAGE_SET_OPTIONS: { value: PortfolioHomepageSet; label: string }[] = [
+  { value: 'default', label: 'Redovni izbor' },
+  { value: 'christmas', label: 'Božićni set (LRC)' },
+]
 
 interface PortfolioFormDraft {
   title: string
@@ -54,6 +75,10 @@ interface PortfolioFormDraft {
   project_link: string
   client_name: string
   year_completed_input: string
+  is_homepage_featured: boolean
+  homepage_order: number
+  badge_type: PortfolioBadgeType
+  homepage_set: PortfolioHomepageSet
 }
 
 function itemToForm(item: PortfolioItem): PortfolioFormDraft {
@@ -74,6 +99,10 @@ function itemToForm(item: PortfolioItem): PortfolioFormDraft {
       item.year_completed != null && Number.isFinite(item.year_completed)
         ? String(item.year_completed)
         : '',
+    is_homepage_featured: item.is_homepage_featured,
+    homepage_order: item.homepage_order,
+    badge_type: item.badge_type,
+    homepage_set: item.homepage_set,
   }
 }
 
@@ -92,6 +121,7 @@ function parseYear(s: string): number | null {
 }
 
 export default function AdminPortfolioPage() {
+  const { settings, updateSettings } = useSettings()
   const [items, setItems] = useState<PortfolioItem[]>([])
   const [isLoadingList, setIsLoadingList] = useState(true)
   const [listError, setListError] = useState<string | null>(null)
@@ -109,6 +139,8 @@ export default function AdminPortfolioPage() {
   const [isSaving, setIsSaving] = useState(false)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [reorderingId, setReorderingId] = useState<string | null>(null)
+  const [homepageReorderingId, setHomepageReorderingId] = useState<string | null>(null)
+  const [christmasToggleBusy, setChristmasToggleBusy] = useState(false)
 
   const sortedItems = useMemo(() => {
     return [...items].sort((a, b) => {
@@ -210,6 +242,10 @@ export default function AdminPortfolioPage() {
       project_link: project_link_trim || null,
       client_name: form.client_name.trim() || null,
       year_completed: year,
+      is_homepage_featured: form.is_homepage_featured,
+      homepage_order: Number.isFinite(form.homepage_order) ? form.homepage_order : 0,
+      badge_type: form.badge_type,
+      homepage_set: form.homepage_set,
     }
   }
 
@@ -308,6 +344,64 @@ export default function AdminPortfolioPage() {
       setIsSaving(false)
     }
   }
+
+  const handleHomepageReorder = async (row: PortfolioItem, direction: 'up' | 'down') => {
+    if (!row.is_homepage_featured) return
+    const peers = featuredPeersForHomepageReorder(items, row)
+    const index = peers.findIndex((x) => x.id === row.id)
+    if (index < 0) return
+    if (direction === 'up' && index === 0) return
+    if (direction === 'down' && index === peers.length - 1) return
+
+    setHomepageReorderingId(row.id)
+    try {
+      await applyAdminHomepageAdjacentOrder(peers, index, direction)
+      await loadItems()
+      toast.success(
+        direction === 'up'
+          ? 'Red naslovnice pomaknut gore.'
+          : 'Red naslovnice pomaknut dolje.'
+      )
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Promjena reda naslovnice nije uspjela.'
+      toast.error(msg)
+      try {
+        await loadItems()
+      } catch {
+        /* ignore */
+      }
+    } finally {
+      setHomepageReorderingId(null)
+    }
+  }
+
+  const handleChristmasToggle = async (active: boolean) => {
+    setChristmasToggleBusy(true)
+    try {
+      const result = await updateSettings(
+        { lrc_homepage_christmas_active: active },
+        { reportError: true }
+      )
+      if (result.success) {
+        toast.success(active ? 'Božićni LRC set aktiviran.' : 'Vraćen redovni LRC izbor.')
+      } else {
+        toast.error(result.error ?? 'Postavka nije spremljena.')
+      }
+    } finally {
+      setChristmasToggleBusy(false)
+    }
+  }
+
+  const featuredCounts = useMemo(
+    () => ({
+      lrc: countFeaturedByCategory(items, 'lrc'),
+      interiors: countFeaturedByCategory(items, 'interiors'),
+      webAtelier: countFeaturedByCategory(items, 'web-atelier'),
+    }),
+    [items]
+  )
+
+  const christmasActive = settings?.lrc_homepage_christmas_active === true
 
   const handleReorder = async (row: PortfolioItem, direction: 'up' | 'down') => {
     const index = sortedItems.findIndex((x) => x.id === row.id)
@@ -417,6 +511,40 @@ export default function AdminPortfolioPage() {
           </div>
         )}
 
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-lg font-semibold text-slate-900">Naslovnica — Odabrani radovi</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Cilj: LRC {featuredCounts.lrc}/{HOMEPAGE_TARGETS.lrc}, Interijeri{' '}
+            {featuredCounts.interiors}/{HOMEPAGE_TARGETS.interiors}, Web Atelier{' '}
+            {featuredCounts.webAtelier}/{HOMEPAGE_TARGETS.webAtelier} istaknutih stavki.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <button
+              type="button"
+              disabled={christmasToggleBusy || christmasActive}
+              onClick={() => void handleChristmasToggle(true)}
+              className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-medium text-emerald-900 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Aktiviraj Božić
+            </button>
+            <button
+              type="button"
+              disabled={christmasToggleBusy || !christmasActive}
+              onClick={() => void handleChristmasToggle(false)}
+              className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Vrati redovni izbor
+            </button>
+            <span className="self-center text-sm text-slate-600">
+              LRC Božić: {christmasActive ? 'aktivno' : 'neaktivno'}
+            </span>
+          </div>
+          <p className="mt-2 text-xs text-slate-500">
+            Božić utječe samo na red LRC na naslovnici. Stavke označite setom „Božićni set“ i istaknite
+            na naslovnici.
+          </p>
+        </section>
+
         <div className="grid gap-8 lg:grid-cols-[1fr,minmax(320px,400px)]">
           <section className="space-y-4">
             <h2 className="text-lg font-semibold text-slate-900">Stavke</h2>
@@ -444,6 +572,9 @@ export default function AdminPortfolioPage() {
                         Kategorija
                       </th>
                       <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        Naslovnica
+                      </th>
+                      <th className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
                         Vidljivo
                       </th>
                       <th className="px-3 py-2 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -457,6 +588,14 @@ export default function AdminPortfolioPage() {
                       const isFirst = rowIndex === 0
                       const isLast = rowIndex === sortedItems.length - 1
                       const reorderBusy = reorderingId === row.id
+                      const homepagePeers = row.is_homepage_featured
+                        ? featuredPeersForHomepageReorder(items, row)
+                        : []
+                      const homepageIndex = homepagePeers.findIndex((x) => x.id === row.id)
+                      const homepageFirst = homepageIndex <= 0
+                      const homepageLast =
+                        homepageIndex < 0 || homepageIndex >= homepagePeers.length - 1
+                      const homepageBusy = homepageReorderingId === row.id
                       return (
                         <tr
                           key={row.id}
@@ -502,6 +641,58 @@ export default function AdminPortfolioPage() {
                           </td>
                           <td className="whitespace-nowrap px-3 py-2 text-slate-700">
                             {row.category}
+                          </td>
+                          <td className="px-3 py-2 text-slate-700">
+                            {row.is_homepage_featured ? (
+                              <div className="flex flex-col gap-1">
+                                <span className="text-xs font-semibold text-violet-800">
+                                  Istaknuto
+                                  {row.homepage_set === 'christmas' ? ' · Božić' : ''}
+                                  {row.badge_type !== 'none' ? ` · ${row.badge_type}` : ''}
+                                </span>
+                                <div className="flex items-center gap-1">
+                                  <span className="tabular-nums text-xs">{row.homepage_order}</span>
+                                  <span className="inline-flex shrink-0 flex-col gap-0.5">
+                                    <button
+                                      type="button"
+                                      className="flex h-5 w-5 items-center justify-center rounded border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-30"
+                                      title="Naslovnica gore"
+                                      aria-label="Pomakni na naslovnici gore"
+                                      disabled={
+                                        homepageFirst ||
+                                        isSaving ||
+                                        homepageBusy ||
+                                        deletingId != null
+                                      }
+                                      onClick={() => void handleHomepageReorder(row, 'up')}
+                                    >
+                                      <span className="text-[10px] leading-none" aria-hidden>
+                                        ↑
+                                      </span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="flex h-5 w-5 items-center justify-center rounded border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:pointer-events-none disabled:opacity-30"
+                                      title="Naslovnica dolje"
+                                      aria-label="Pomakni na naslovnici dolje"
+                                      disabled={
+                                        homepageLast ||
+                                        isSaving ||
+                                        homepageBusy ||
+                                        deletingId != null
+                                      }
+                                      onClick={() => void handleHomepageReorder(row, 'down')}
+                                    >
+                                      <span className="text-[10px] leading-none" aria-hidden>
+                                        ↓
+                                      </span>
+                                    </button>
+                                  </span>
+                                </div>
+                              </div>
+                            ) : (
+                              <span className="text-xs text-slate-400">—</span>
+                            )}
                           </td>
                           <td className="whitespace-nowrap px-3 py-2 text-slate-700">
                             {row.is_visible ? 'Da' : 'Ne'}
@@ -753,6 +944,94 @@ export default function AdminPortfolioPage() {
                     placeholder="2024"
                     disabled={isSaving}
                   />
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-violet-100 bg-violet-50/40 p-4 space-y-4">
+                <p className="text-sm font-semibold text-slate-800">Naslovnica — odabrani radovi</p>
+                <div className="flex items-center gap-3">
+                  <input
+                    id="pf-homepage-featured"
+                    type="checkbox"
+                    checked={form.is_homepage_featured}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, is_homepage_featured: e.target.checked }))
+                    }
+                    disabled={isSaving}
+                    className="h-4 w-4 rounded border-slate-300 text-violet-600 focus:ring-violet-500"
+                  />
+                  <label htmlFor="pf-homepage-featured" className="text-sm font-medium text-slate-700">
+                    Prikaži na naslovnici
+                  </label>
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className={labelClass} htmlFor="pf-homepage-order">
+                      Red na naslovnici
+                    </label>
+                    <input
+                      id="pf-homepage-order"
+                      type="number"
+                      className={inputClass}
+                      value={form.homepage_order}
+                      onChange={(e) =>
+                        setForm((f) => ({
+                          ...f,
+                          homepage_order: Number(e.target.value) || 0,
+                        }))
+                      }
+                      disabled={isSaving}
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass} htmlFor="pf-badge">
+                      Oznaka na kartici
+                    </label>
+                    <select
+                      id="pf-badge"
+                      className={inputClass}
+                      value={form.badge_type}
+                      onChange={(e) =>
+                        setForm((f) => ({
+                          ...f,
+                          badge_type: e.target.value as PortfolioBadgeType,
+                        }))
+                      }
+                      disabled={isSaving}
+                    >
+                      {BADGE_OPTIONS.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label className={labelClass} htmlFor="pf-homepage-set">
+                    Set naslovnice
+                  </label>
+                  <select
+                    id="pf-homepage-set"
+                    className={inputClass}
+                    value={form.homepage_set}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        homepage_set: e.target.value as PortfolioHomepageSet,
+                      }))
+                    }
+                    disabled={isSaving}
+                  >
+                    {HOMEPAGE_SET_OPTIONS.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="mt-1 text-xs text-slate-500">
+                    Božićni set utječe samo na LRC red kada je „Aktiviraj Božić“ uključen.
+                  </p>
                 </div>
               </div>
 

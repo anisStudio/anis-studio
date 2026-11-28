@@ -10,6 +10,7 @@ export interface Settings {
   interiors_vr_enabled: boolean
   lrc_webshop_enabled: boolean
   lrc_webshop_url: string | null
+  lrc_homepage_christmas_active: boolean
 }
 
 const DEFAULT_SETTINGS: Settings = {
@@ -21,6 +22,7 @@ const DEFAULT_SETTINGS: Settings = {
   interiors_vr_enabled: false,
   lrc_webshop_enabled: false,
   lrc_webshop_url: null,
+  lrc_homepage_christmas_active: false,
 }
 
 const SETTINGS_KEYS: (keyof Settings)[] = [
@@ -32,6 +34,7 @@ const SETTINGS_KEYS: (keyof Settings)[] = [
   'interiors_vr_enabled',
   'lrc_webshop_enabled',
   'lrc_webshop_url',
+  'lrc_homepage_christmas_active',
 ]
 
 /** Merge a server row without wiping fields that are missing from the response (PostgREST/RLS/cache). */
