@@ -908,7 +908,9 @@ export async function uploadProjectFileToStorage(
   const safeName = file.name.replace(/[^a-zA-Z0-9.\-_\u0100-\u017F]/g, "_")
   const timestamp = Date.now()
   const random = Math.random().toString(36).slice(2, 8)
-  const path = `${projectId}/${timestamp}-${random}-${safeName}`
+  const uploadToken = publicInquiryUploadTokens.get(projectId)
+  if (!uploadToken) throw new Error('Nedostaje token za prilog ovog upita.')
+  const path = `${projectId}/${uploadToken}/${timestamp}-${random}-${safeName}`
 
   // 1) Upload u Storage
   const { error: uploadError } = await supabase!.storage
