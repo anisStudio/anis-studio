@@ -31,3 +31,7 @@ HTTP status nepoznate SPA rute i dalje je 200 zbog postojećeg Vercel catchalla.
 ## Odobrena produkcijska integracija
 
 Vlasnica je zasebno izričito odobrila merge, migracije, produkcijsku objavu, dnevno čišćenje i kontroliranu provjeru sintetičkim podacima bez e-mailova i rezervacija. PR #8 je prethodno objavljen; tri glavne migracije su primijenjene. Dodatna maintenance migracija 20261129210030_lrc_photo_cleanup_schedule.sql postavlja dnevni Cron/Vault poziv. Edge handler koristi token ograničen na cleanup endpoint, generiran u Vaultu bez dohvata postojećih API tajni. verify_jwt=false prati vlastitu autorizaciju handlera; javni pozivi vraćaju 403. Prvi poziv preko pg_net prošao je; prihvaćene fotografije nikad nisu kandidati automatskog čišćenja. Završna objava ovog PR-a i produkcijska provjera slijede nakon uspješnog previewa ažuriranog commita.
+
+### Završna zaštita dnevnog poziva
+
+Migracija 20261129210855_lrc_cleanup_network_privileges.sql zadržava trajni token isključivo u Vaultu: dnevni zahtjev nosi samo HMAC potpis vezan uz cleanup i vremensku oznaku, valjan najviše dvije minute. Svježi potpis prolazi, pogrešan ili istekao se odbija. Supabase upravlja zadanim SQL grantovima svoje net sheme, pa se ne oslanjamo na njihovo oduzimanje; net nije izložen javnom PostgREST API-ju. U redu zahtjeva nema trajnog ključa, a potpis ne daje pristup podacima ili drugim servisima. Trenutačno su primijenjene tri glavne i dvije maintenance migracije.

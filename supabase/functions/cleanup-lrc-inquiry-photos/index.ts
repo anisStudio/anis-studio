@@ -6,7 +6,7 @@ Deno.serve(async request => {
   if (!key) return new Response('Cleanup unavailable', { status: 503 })
   const serviceRequest = request.headers.get('Authorization') === `Bearer ${key}`
   const token = request.headers.get('X-LRC-Cleanup-Token')
-  if (!serviceRequest && (!token || !/^[a-f0-9]{64}$/.test(token))) return new Response('Forbidden', { status: 403 })
+  if (!serviceRequest && (!token || !/^[0-9]{10}:[a-f0-9]{64}$/.test(token))) return new Response('Forbidden', { status: 403 })
   const client = createClient(Deno.env.get('SUPABASE_URL')!, key, { auth: { persistSession: false } })
   if (!serviceRequest) {
     const { data: valid, error: authError } = await client.rpc('validate_lrc_photo_cleanup_token', { p_token: token })
