@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   fetchProjectById,
@@ -189,6 +189,8 @@ const AdminInteriorsProjectDetailPage: React.FC = () => {
   const vrEnabled = settings?.interiors_vr_enabled ?? false;
 
   const [project, setProject] = useState<Project | null>(null);
+  const reviewProjectRef = useRef(project);
+  useEffect(() => { reviewProjectRef.current = project; }, [project]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
@@ -281,9 +283,8 @@ const AdminInteriorsProjectDetailPage: React.FC = () => {
 
   /** Učitaj globalni predložak i puni textarea (samo pri promjeni projekta / rute). */
   useEffect(() => {
-    if (!project || !id || project.id !== id) return;
-
-    const snapshot = project;
+    const snapshot = reviewProjectRef.current;
+    if (!snapshot || !id || snapshot.id !== id) return;
     let cancelled = false;
 
     setReviewTemplateLoading(true);

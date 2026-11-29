@@ -63,12 +63,7 @@ export default function AdminSettingsPage() {
     if (settings.interiors_vr_enabled !== undefined) {
       setLocalVrEnabled(settings.interiors_vr_enabled)
     }
-  }, [
-    settings?.interiors_public_visible,
-    settings?.lrc_public_visible,
-    settings?.web_atelier_public_visible,
-    settings?.interiors_vr_enabled,
-  ])
+  }, [settings])
 
   useEffect(() => {
     if (!webshopUrlDirty) setWebshopUrlDraft(webshop.draftUrl)

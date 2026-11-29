@@ -95,7 +95,7 @@ export default function RegisterModal({ language }: RegisterModalProps) {
       await register(formData.name, formData.email, formData.password)
       closeModal('register')
       setFormData({ name: '', email: '', password: '', confirmPassword: '' })
-    } catch (err) {
+    } catch {
       setError(language === 'hr' ? 'Greška pri registraciji' : 'Registration error')
     } finally {
       setIsSubmitting(false)

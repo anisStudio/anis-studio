@@ -55,7 +55,7 @@ export default function LoginModal({ language }: LoginModalProps) {
       await login(formData.email, formData.password)
       closeModal('login')
       setFormData({ email: '', password: '' })
-    } catch (err) {
+    } catch {
       setError(translations.error[language])
     } finally {
       setIsSubmitting(false)

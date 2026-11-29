@@ -18,6 +18,7 @@ import {
   getWebAtelierDemo,
   isWebAtelierDemoSlug,
 } from '../src/lib/webAtelierDemos.ts'
+import { CARD_COVERS } from '../src/components/webAtelierDemos/webAtelierDemoCovers.ts'
 import { DEPARTMENT_PREVIEW_LINKS } from '../src/lib/publicServiceAccess.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -201,6 +202,7 @@ assert.ok(interiors.summary.hr.toLowerCase().includes('portfolio'))
   const floristSrc = read('src/components/webAtelierDemos/cvjecarna/FloristDemo.tsx')
   const groomingSrc = read('src/components/webAtelierDemos/grooming/GroomingDemo.tsx')
   const portfolioSrc = read('src/components/webAtelierDemos/WebAtelierDemoPortfolio.tsx')
+  assert.ok(portfolioSrc.includes('CARD_COVERS'))
   const css = read('src/components/webAtelierDemos/webAtelierDemos.css')
 
   assert.ok(floristSrc.includes('photoSlotAttrs'))
@@ -209,11 +211,11 @@ assert.ok(interiors.summary.hr.toLowerCase().includes('portfolio'))
   assert.ok(!groomingSrc.includes('<img'))
   assert.ok(!floristSrc.includes(DEMO_PHOTO_PUBLIC_DIR))
   assert.ok(!groomingSrc.includes(DEMO_PHOTO_PUBLIC_DIR))
-  assert.ok(portfolioSrc.includes('wa-demo-cvjecarna.webp'))
-  assert.ok(portfolioSrc.includes('wa-demo-grooming.webp'))
-  assert.ok(portfolioSrc.includes('wa-demo-interijeri.webp'))
-  assert.ok(portfolioSrc.includes('Snimka demo stranice Cvjećarnica'))
-  assert.ok(portfolioSrc.includes('Screenshot of the Interior studio'))
+  assert.equal(CARD_COVERS.cvjecarna.file, 'wa-demo-cvjecarna.webp')
+  assert.equal(CARD_COVERS.grooming.file, 'wa-demo-grooming.webp')
+  assert.equal(CARD_COVERS.interijeri.file, 'wa-demo-interijeri.webp')
+  assert.ok(CARD_COVERS.cvjecarna.alt.hr.includes('Snimka demo stranice Cvjećarnica'))
+  assert.ok(CARD_COVERS.interijeri.alt.en.includes('Screenshot of the Interior studio'))
   assert.ok(existsSync(join(root, 'public/images/web-atelier-demos/wa-demo-cvjecarna.webp')))
   assert.ok(existsSync(join(root, 'public/images/web-atelier-demos/wa-demo-grooming.webp')))
   assert.ok(existsSync(join(root, 'public/images/web-atelier-demos/wa-demo-interijeri.webp')))

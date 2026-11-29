@@ -169,6 +169,7 @@ export default function ContactSection({ language }: ContactSectionProps) {
         ? 'Greška pri slanju poruke. Molimo pokušajte ponovno.'
         : 'Error sending message. Please try again.'
       
+      if (error instanceof Error) errorMsg = error.message
       // Check for specific error types
       if (error instanceof Error) {
         if (error.message.includes('permission') || error.message.includes('policy')) {
@@ -183,7 +184,6 @@ export default function ContactSection({ language }: ContactSectionProps) {
       }
       
       toast.error(errorMsg, { duration: 5000 })
-      console.error('Error submitting contact inquiry:', error)
     } finally {
       setIsSubmitting(false)
     }

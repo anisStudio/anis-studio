@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import {
@@ -181,16 +181,40 @@ function ProductDetails({
   inquiryPath: string
   onClose: () => void
 }) {
+  const dialogRef = useRef<HTMLElement>(null)
   useEffect(() => {
+    const dialog = dialogRef.current
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+    const focusable = () => Array.from(dialog?.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]',
+    ) ?? []).filter(element => element.getClientRects().length > 0)
+    const focusFirst = () => (focusable()[0] ?? dialog)?.focus()
+    focusFirst()
+    const onFocus = (event: FocusEvent) => {
+      if (event.target instanceof Node && !dialog?.contains(event.target)) focusFirst()
     }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { event.preventDefault(); onClose(); return }
+      if (event.key !== 'Tab') return
+      const items = focusable()
+      const first = items[0]
+      const last = items[items.length - 1]
+      if (!first) { event.preventDefault(); dialog?.focus(); return }
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
+        event.preventDefault(); last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault(); first.focus()
+      }
+    }
+    document.addEventListener('focusin', onFocus)
     document.addEventListener('keydown', onKeyDown)
     return () => {
       document.body.style.overflow = previousOverflow
       document.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('focusin', onFocus)
+      if (opener?.isConnected) opener.focus()
     }
   }, [onClose])
 
@@ -203,6 +227,8 @@ function ProductDetails({
       }}
     >
       <section
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby={`lrc-product-${product.code}`}
@@ -261,6 +287,7 @@ export function LrcPresentationCards({
   const catalog = usePublicLrcProducts()
   const products = catalog.products
   const [selectedProduct, setSelectedProduct] = useState<LrcProduct | null>(null)
+  const closeProduct = useCallback(() => setSelectedProduct(null), [])
   const approvedIntro =
     catalog.status !== 'ready' ||
     (products.length === APPROVED_LRC_CODES.length &&
@@ -359,7 +386,7 @@ export function LrcPresentationCards({
               language={language}
               product={selectedProduct}
               inquiryPath={inquiryPath}
-              onClose={() => setSelectedProduct(null)}
+              onClose={closeProduct}
             />,
             document.body,
           )

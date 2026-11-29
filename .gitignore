@@ -39,3 +39,8 @@ supabase/.branches/
 
 # Windows accidental file
 /NUL
+
+# Local security review artifacts; keep source tests and reports versioned
+/.sr3-local/
+/docs/sr2-evidence/
+/docs/sr3-evidence/

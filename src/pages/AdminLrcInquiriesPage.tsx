@@ -1,3 +1,4 @@
+import LrcInquiryPhotos from '../components/LrcInquiryPhotos'
 import React, { useState, useEffect } from 'react'
 import { fetchLrcInquiries, updateLrcInquiryStatus, type LrcInquiry, type LrcInquiryStatus } from '../lib/lrcInquiries'
 import { lrcInquiryProductLabel } from '../lib/lrcInquiryLabel'
@@ -202,6 +203,7 @@ const AdminLrcInquiriesPage: React.FC = () => {
                           <div className="text-xs text-slate-500 mt-1 line-clamp-2">
                             {inquiry.description}
                           </div>
+                          <LrcInquiryPhotos inquiryId={inquiry.id} />
                         </div>
                       </td>
                       <td className="px-4 py-3 text-sm text-slate-900">

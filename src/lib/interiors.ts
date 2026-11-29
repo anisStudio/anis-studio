@@ -423,14 +423,7 @@ export async function createProject(
   payload: NewProjectInput
 ): Promise<Project> {
   if (!isSupabaseConfigured || !supabase) {
-    console.warn(NOT_CONFIGURED_ERROR)
-    // soft-fallback za razvoj – vrati payload s fake ID-em
-    return {
-      ...payload,
-      id: 'local-dev-id',
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    }
+    throw new Error('Slanje trenutačno nije dostupno. Pokušajte kasnije ili nam se javite e-mailom.')
   }
 
   const { data, error } = await supabase!.rpc('create_public_inquiry_project', {
@@ -654,7 +647,7 @@ export async function upsertReviewRequestTemplate(
  * Creates a new client in Supabase (or returns existing if email already exists).
  * Uses a SECURITY DEFINER RPC function so anon users never get direct SELECT/INSERT
  * on the clients table — only a UUID is returned.
- * If Supabase is not configured, returns a mock client with fake ID for development.
+ * Fails closed when Supabase is unavailable.
  *
  * @param input - The client data to create (without id, created_at)
  * @returns Minimal Client object containing id and the submitted data
@@ -667,20 +660,8 @@ export async function createClient(input: {
   language: string
   notes: string | null
 }): Promise<Client> {
-  if (!isSupabaseConfigured) {
-    console.log('[Interiors] createClient (fallback)', input)
-
-    const now = new Date().toISOString()
-
-    return {
-      id: 'fallback-client',
-      created_at: now,
-      name: input.name,
-      email: input.email,
-      phone: input.phone,
-      language: input.language as Client['language'],
-      notes: input.notes,
-    }
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Slanje trenutačno nije dostupno. Pokušajte kasnije ili nam se javite e-mailom.')
   }
 
   const { data: clientId, error } = await supabase!
@@ -712,7 +693,7 @@ export async function createClient(input: {
  * Creates a new carpenter in Supabase (or returns existing if email already exists).
  * Uses a SECURITY DEFINER RPC function so anon users never get direct SELECT/INSERT
  * on the carpenters table — only a UUID is returned.
- * If Supabase is not configured, returns a mock carpenter with fake ID for development.
+ * Fails closed when Supabase is unavailable.
  *
  * @param payload - The carpenter data to create (without id, created_at)
  * @returns Minimal Carpenter object containing id and the submitted data
@@ -720,13 +701,7 @@ export async function createClient(input: {
  */
 export async function createCarpenter(payload: NewCarpenterInput): Promise<Carpenter> {
   if (!isSupabaseConfigured || !supabase) {
-    console.warn(NOT_CONFIGURED_ERROR)
-    // soft-fallback za razvoj – vrati payload s fake ID-em
-    return {
-      ...payload,
-      id: 'local-dev-id',
-      created_at: new Date().toISOString(),
-    }
+    throw new Error('Slanje trenutačno nije dostupno. Pokušajte kasnije ili nam se javite e-mailom.')
   }
 
   const { data: carpenterId, error } = await supabase!
@@ -786,7 +761,7 @@ export async function fetchCarpenters(): Promise<Carpenter[]> {
 
 /**
  * Creates a new project file record in Supabase.
- * If Supabase is not configured, returns a mock project file with fake ID for development.
+ * Fails closed when Supabase is unavailable.
  *
  * @param input - The project file data to create
  * @returns The created project file
@@ -795,23 +770,8 @@ export async function fetchCarpenters(): Promise<Carpenter[]> {
 export async function createProjectFile(
   input: NewProjectFileInput
 ): Promise<ProjectFile> {
-  if (!isSupabaseConfigured) {
-    console.log("[Interiors] createProjectFile (fallback)", input)
-
-    const now = new Date().toISOString()
-
-    return {
-      id: "fallback-project-file",
-      created_at: now,
-      project_id: input.project_id,
-      file_type: input.file_type,
-      storage_bucket: input.storage_bucket,
-      storage_path: input.storage_path,
-      original_name: input.original_name,
-      mime_type: input.mime_type ?? null,
-      size_bytes: input.size_bytes ?? null,
-      notes: input.notes ?? null,
-    }
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Slanje trenutačno nije dostupno. Pokušajte kasnije ili nam se javite e-mailom.')
   }
 
   const uploadToken = publicInquiryUploadTokens.get(input.project_id)
@@ -879,8 +839,8 @@ export async function fetchProjectFilesForProject(
 }
 
 /**
- * Uploads a file to Supabase Storage and creates a project file record.
- * If Supabase is not configured, returns null without throwing an error.
+ * Uploads a file under a live inquiry token and records its metadata.
+ * Fails closed when Supabase or the upload token is unavailable.
  *
  * @param projectId - The project ID to associate the file with
  * @param file - The file to upload
@@ -893,22 +853,17 @@ export async function uploadProjectFileToStorage(
   file: File,
   fileType: ProjectFileType
 ): Promise<ProjectFile | null> {
-  if (!isSupabaseConfigured) {
-    console.log("[Interiors] uploadProjectFileToStorage (fallback)", {
-      projectId,
-      fileName: file.name,
-      fileType,
-    })
-
-    // u dev okruženju bez Supabase-a samo preskačemo upload
-    return null
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Slanje trenutačno nije dostupno. Pokušajte kasnije ili nam se javite e-mailom.')
   }
 
   // malo čišćenje imena datoteke za path
   const safeName = file.name.replace(/[^a-zA-Z0-9.\-_\u0100-\u017F]/g, "_")
   const timestamp = Date.now()
   const random = Math.random().toString(36).slice(2, 8)
-  const path = `${projectId}/${timestamp}-${random}-${safeName}`
+  const uploadToken = publicInquiryUploadTokens.get(projectId)
+  if (!uploadToken) throw new Error('Nedostaje token za prilog ovog upita.')
+  const path = `${projectId}/${uploadToken}/${timestamp}-${random}-${safeName}`
 
   // 1) Upload u Storage
   const { error: uploadError } = await supabase!.storage

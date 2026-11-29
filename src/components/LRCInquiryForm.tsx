@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { formatLrcEuro, lrcPresentationInquirySummary } from '../lib/lrcCatalog'
 import { usePublicLrcProducts } from '../hooks/usePublicLrcProducts'
 import { trackEvent } from '../lib/analytics'
 import { submitLrcInquiry } from '../lib/lrcInquiries'
+import { submitLrcInquiryWithPhotos, validateLrcPhotos, type LrcPhotoAttempt } from '../lib/lrcInquiryPhotos'
 
 interface LRCInquiryFormProps {
   language: 'hr' | 'en'
@@ -32,8 +33,25 @@ export default function LRCInquiryForm({ language }: LRCInquiryFormProps) {
       return { ...prev, product: fromQuery?.code ?? '' }
     })
   }, [catalog.status, products, requestedCode])
-  const [uploadedFiles, setUploadedFiles] = useState<File[]>([])
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [photos, setPhotos] = useState<File[]>([])
+  const [previews, setPreviews] = useState<string[]>([])
+  const [photoError, setPhotoError] = useState('')
+  const [submitError, setSubmitError] = useState('')
+  const [progress, setProgress] = useState('')
+  const attempt = useRef<LrcPhotoAttempt | null>(null)
+  const photoInput = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    const urls = photos.map(photo => URL.createObjectURL(photo))
+    setPreviews(urls)
+    return () => urls.forEach(url => URL.revokeObjectURL(url))
+  }, [photos])
+  function addPhotos(e: React.ChangeEvent<HTMLInputElement>) {
+    const next = [...photos, ...Array.from(e.target.files ?? [])]
+    e.target.value = ''
+    try { validateLrcPhotos(next, language); setPhotos(next); setPhotoError('') }
+    catch (error) { setPhotoError(error instanceof Error ? error.message : '') }
+  }
 
   const translations = {
     formDesc: {
@@ -55,10 +73,6 @@ export default function LRCInquiryForm({ language }: LRCInquiryFormProps) {
     descriptionPlaceholder: {
       hr: 'Detaljno opiši što želiš personalizirati...',
       en: 'Describe in detail what you want to customize...'
-    },
-    addImagesLabel: {
-      hr: 'Dodaj slike (opciono, max 5)',
-      en: 'Add images (optional, max 5)'
     },
     nameLabel: {
       hr: 'Tvoje ime',
@@ -86,18 +100,6 @@ export default function LRCInquiryForm({ language }: LRCInquiryFormProps) {
     }
   }
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files
-    if (files) {
-      const fileArray = Array.from(files).slice(0, 5 - uploadedFiles.length)
-      setUploadedFiles(prev => [...prev, ...fileArray])
-    }
-  }
-
-  const removeFile = (index: number) => {
-    setUploadedFiles(prev => prev.filter((_, i) => i !== index))
-  }
-
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     setFormData(prev => ({
       ...prev,
@@ -115,16 +117,23 @@ export default function LRCInquiryForm({ language }: LRCInquiryFormProps) {
     }
 
     setIsSubmitting(true)
+    setSubmitError('')
+    setProgress('')
 
     try {
-      await submitLrcInquiry({
+      const payload = {
         product: lrcPresentationInquirySummary(selectedPresentation, language),
         description: formData.description,
         name: formData.name,
         email: formData.email,
         phone: formData.phone || undefined,
         language: language
-      })
+      }
+      if (photos.length) await submitLrcInquiryWithPhotos(payload, photos, attempt, (n, total) => setProgress(language === 'hr' ? `Šaljem fotografiju ${n} od ${total}…` : `Uploading photo ${n} of ${total}…`))
+      else await submitLrcInquiry(payload)
+      setPhotos([])
+      attempt.current = null
+      if (photoInput.current) photoInput.current.value = ''
 
       toast.success(
         language === 'hr'
@@ -141,15 +150,14 @@ export default function LRCInquiryForm({ language }: LRCInquiryFormProps) {
         email: '',
         phone: ''
       })
-      setUploadedFiles([])
     } catch (error) {
+      setSubmitError(language === 'hr' ? (error instanceof Error ? error.message : 'Greška pri slanju upita.') : (error instanceof Error ? error.message : 'Could not send your inquiry.'))
       toast.error(
         language === 'hr'
-          ? 'Greška pri slanju upita. Pokušajte ponovno.'
-          : 'Error sending inquiry. Please try again.',
+          ? (error instanceof Error ? error.message : 'Greška pri slanju upita. Pokušajte ponovno.')
+          : (error instanceof Error ? error.message : 'Error sending inquiry. Please try again.'),
         { duration: 5000 }
       )
-      console.error('Error submitting LRC inquiry:', error)
     } finally {
       setIsSubmitting(false)
     }
@@ -165,6 +173,7 @@ export default function LRCInquiryForm({ language }: LRCInquiryFormProps) {
         </div>
 
         <form onSubmit={handleSubmit} className="mx-auto max-w-3xl space-y-6 sm:space-y-8">
+          <fieldset disabled={isSubmitting} className="min-w-0 space-y-6 sm:space-y-8">
           <div className="space-y-2">
             <label htmlFor="lrc-product" className="block text-left text-sm font-semibold tracking-tight text-plum/90 dark:text-pearl">
               {translations.selectProductLabel[language]} *
@@ -244,45 +253,21 @@ export default function LRCInquiryForm({ language }: LRCInquiryFormProps) {
             />
           </div>
 
-          <div className="space-y-2">
-            <label htmlFor="lrc-files" className="block text-left text-sm font-semibold tracking-tight text-plum/90 dark:text-pearl">
-              {translations.addImagesLabel[language]}
+          <div className="space-y-3 rounded-xl border border-amethyst/20 bg-white/50 p-4 dark:bg-white/5">
+            <label htmlFor="lrc-photos" className="block text-sm font-semibold text-plum dark:text-pearl">
+              {language === 'hr' ? 'Fotografije za inspiraciju (opcionalno)' : 'Reference photos (optional)'}
             </label>
-            <div className="rounded-xl border-2 border-dashed border-[rgba(110,68,255,0.22)] bg-white/70 px-4 py-4 dark:border-lavender/25 dark:bg-white/[0.04] sm:px-5 sm:py-5">
-              <input
-                id="lrc-files"
-                type="file"
-                multiple
-                accept="image/*"
-                onChange={handleFileUpload}
-                disabled={uploadedFiles.length >= 5}
-                className="min-h-[44px] w-full rounded-lg border-0 bg-transparent px-0 py-1 text-[0.9375rem] outline-none transition-all duration-200 file:mr-3 file:cursor-pointer file:rounded-full file:border-0 file:bg-[rgba(110,68,255,0.12)] file:px-4 file:py-2 file:text-sm file:font-semibold file:text-[--color-primary] hover:file:bg-[rgba(110,68,255,0.2)] dark:text-pearl dark:file:bg-[rgba(189,166,255,0.18)] dark:hover:file:bg-[rgba(189,166,255,0.28)] disabled:opacity-50"
-              />
-            </div>
-
-            {uploadedFiles.length > 0 && (
-              <div className="mt-4 grid grid-cols-3 gap-2.5 sm:grid-cols-5">
-                {uploadedFiles.map((file, index) => (
-                  <div key={index} className="group relative">
-                    <img
-                      src={URL.createObjectURL(file)}
-                      alt={`Preview ${index + 1}`}
-                      width={256}
-                      height={256}
-                      decoding="async"
-                      className="h-16 w-full rounded-lg border border-[rgba(110,68,255,0.2)] object-cover"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => removeFile(index)}
-                      className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100"
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
+            <p id="lrc-photos-help" className="text-sm text-plum/75 dark:text-pearl/75">
+              {language === 'hr' ? 'Dodaj do 5 fotografija kao primjer onoga što želiš da izradimo. JPG, PNG ili WebP, do 10 MB po fotografiji. Fotografije se šalju zajedno s upitom i nisu javne.' : 'Add up to 5 photos showing what you would like us to make. JPG, PNG or WebP, up to 10 MB each. Photos are sent with your inquiry and remain private.'}
+            </p>
+            <input ref={photoInput} id="lrc-photos" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={addPhotos} aria-describedby="lrc-photos-help lrc-photo-error" className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-violet-100 file:px-4 file:py-3 file:text-violet-900" />
+            <p className="text-xs text-plum/70 dark:text-pearl/70" aria-live="polite">{photos.length}/5 {language === 'hr' ? 'fotografija' : 'photos'}</p>
+            <p id="lrc-photo-error" role="alert" className="text-sm text-red-700 dark:text-red-300">{photoError}</p>
+            <div className="flex flex-wrap gap-3">{photos.map((photo, index) => <div key={index} className="w-24">
+              <img src={previews[index]} alt={photo.name} className="h-24 w-24 rounded-lg object-cover" />
+              <p className="truncate text-xs" title={photo.name}>{photo.name}</p>
+              <button type="button" onClick={() => { setPhotos(current => current.filter((_, i) => i !== index)); setPhotoError('') }} className="mt-1 text-xs text-violet-700 underline dark:text-lavender" aria-label={(language === 'hr' ? 'Ukloni ' : 'Remove ') + photo.name}>{language === 'hr' ? 'Ukloni' : 'Remove'}</button>
+            </div>)}</div>
           </div>
 
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-3 sm:gap-5 md:gap-6">
@@ -341,12 +326,14 @@ export default function LRCInquiryForm({ language }: LRCInquiryFormProps) {
               className="btn btn-primary min-h-[48px] w-full max-w-md px-8 py-3 text-base font-semibold shadow-md transition-all duration-300 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:px-12 sm:py-4"
               style={{ letterSpacing: '0.02em' }}
             >
-              {isSubmitting ? translations.submittingButton[language] : translations.submitButton[language]}
+              {isSubmitting ? (progress || translations.submittingButton[language]) : translations.submitButton[language]}
             </button>
             <p className="mx-auto max-w-lg px-1 text-[0.8125rem] leading-relaxed text-plum/62 dark:text-pearl/58 sm:px-2 sm:text-sm">
               {translations.submitHelperText[language]}
             </p>
           </div>
+          {submitError && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{submitError}</p>}
+          </fieldset>
         </form>
       </div>
     </div>
