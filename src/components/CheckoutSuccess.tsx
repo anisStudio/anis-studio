@@ -18,7 +18,7 @@ export default function CheckoutSuccess({ isOpen, onClose, language }: CheckoutS
         try {
           const result = await handleCheckoutSuccess()
           setStatus(result)
-        } catch (error) {
+        } catch {
           setStatus({
             success: false,
             message: 'An error occurred while processing your payment.'

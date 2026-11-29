@@ -126,9 +126,7 @@ export function useSettings() {
 
     // Skip API call if Supabase is not configured
     if (!isSupabaseConfigured) {
-      const updatedSettings = { ...(settings ?? DEFAULT_SETTINGS), ...updates }
-      setSettings(updatedSettings)
-      return { success: true, data: updatedSettings }
+      return { success: false, error: 'Spremanje nije dostupno bez veze s bazom.' }
     }
 
     if (!supabase) {

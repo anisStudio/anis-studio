@@ -21,6 +21,7 @@ import HomePage from './pages/HomePage'
 import AdminRoute from './components/AdminRoute'
 import { AdminAuthProvider } from './providers/AdminAuthProvider'
 import CookieBanner from './components/CookieBanner'
+import NotFoundPage from './pages/NotFoundPage'
 
 const LRCPage = lazy(() => import('./pages/LRCPage'))
 const LrcInquiryPage = lazy(() => import('./pages/LrcInquiryPage'))
@@ -268,6 +269,7 @@ function AnimatedRoutes({
                 element={<WebAtelierDevPreviewPage language={language} />}
               />
             ) : null}
+            <Route path="*" element={<NotFoundPage language={language} />} />
           </Route>
 
           <Route element={
@@ -323,7 +325,7 @@ export default function App() {
 
   const [language, setLanguage] = useState<'hr' | 'en'>(() => {
     if (typeof window !== 'undefined') {
-      return (localStorage.getItem('language') as 'hr' | 'en') || 'hr'
+      return localStorage.getItem('language') === 'en' ? 'en' : 'hr'
     }
     return 'hr'
   })
@@ -345,6 +347,7 @@ export default function App() {
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
+      document.documentElement.lang = language
       localStorage.setItem('language', language)
     }
   }, [language])

@@ -1,3 +1,4 @@
+export const MAX_PUBLIC_PROJECT_FILES = 10
 export const MAX_INSPIRATION_IMAGES = 5
 export const MAX_PROJECT_FILE_SIZE_BYTES = 20 * 1024 * 1024
 

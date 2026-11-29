@@ -1,3 +1,4 @@
+import { MAX_PUBLIC_PROJECT_FILES } from '../lib/interiorsInspirationFiles'
 // src/components/InteriorsClientForm.tsx
 import { useState, useEffect } from 'react'
 import type { FormEvent } from 'react'
@@ -597,6 +598,13 @@ export function InteriorsClientForm({ onSubmit, language = 'hr' }: InteriorsClie
         { ...values, photoFiles: photoFilesArray },
         inspirationCount
       )
+
+      if ((values.planFiles?.length ?? 0) + inspirationFiles.length + photoFilesArray.length > MAX_PUBLIC_PROJECT_FILES) {
+        toast.error(language === 'hr'
+          ? 'Uz jedan upit možete priložiti najviše 10 datoteka. Smanjite odabir i pokušajte ponovno.'
+          : 'You can attach up to 10 files per inquiry. Reduce your selection and try again.')
+        return
+      }
 
       // Create client — bez duplikata napomena na profilu; puni tekst je na projektu
       const client = await createClient({

@@ -10,3 +10,7 @@ verify_jwt = false
 
 [functions.lrc-product-image]
 verify_jwt = false
+
+# Dedicated Vault token is verified inside the maintenance handler.
+[functions.cleanup-lrc-inquiry-photos]
+verify_jwt = false

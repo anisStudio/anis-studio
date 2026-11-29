@@ -1,3 +1,4 @@
+import { MAX_PUBLIC_PROJECT_FILES } from '../lib/interiorsInspirationFiles'
 // src/components/InteriorsCarpenterForm.tsx
 import { useState } from 'react'
 import type { FormEvent } from 'react'
@@ -347,6 +348,13 @@ export function InteriorsCarpenterForm({ language = 'hr', vrEnabled = false }: I
       if (values.notes.trim()) notesParts.push(`Napomene o projektu: ${values.notes.trim()}`)
 
       const combinedNotes = notesParts.length > 0 ? notesParts.join('\n\n') : null
+
+      if (exportFiles.length + kitchenSketchFiles.length > MAX_PUBLIC_PROJECT_FILES) {
+        toast.error(language === 'hr'
+          ? 'Uz jedan upit možete priložiti najviše 10 datoteka. Smanjite odabir i pokušajte ponovno.'
+          : 'You can attach up to 10 files per inquiry. Reduce your selection and try again.')
+        return
+      }
 
       const carpenter = await createCarpenter({
         company_name: values.companyName.trim(),

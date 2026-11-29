@@ -51,10 +51,11 @@ function loadGoogleAnalytics(): void {
   // Standard GA4 stub: push `arguments`, not a rest-array — gtag.js expects this shape.
   window.dataLayer = window.dataLayer || []
   function gtag(...args: unknown[]) {
-    const argsLike = (function () {
-      return arguments
-    }).apply(null, args as unknown as any)
-    window.dataLayer!.push(argsLike as unknown as IArguments)
+    // gtag.js consumes Arguments objects rather than arrays.
+    // eslint-disable-next-line prefer-rest-params -- required external GA queue format
+    function capture() { return arguments }
+    const argsLike = Reflect.apply(capture, null, args)
+    window.dataLayer!.push(argsLike)
   }
   window.gtag = gtag
 

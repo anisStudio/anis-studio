@@ -36,7 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const login = async (email: string, _password: string) => {
+  const login = async (email: string) => {
     setIsLoading(true)
     try {
       // TODO: Zamijeniti sa stvarnim API pozivom
@@ -53,14 +53,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(mockUser)
       localStorage.setItem('auth_user', JSON.stringify(mockUser))
       localStorage.setItem('auth_token', 'mock_token_' + Date.now())
-    } catch (error) {
-      throw error
     } finally {
       setIsLoading(false)
     }
   }
 
-  const register = async (name: string, email: string, _password: string) => {
+  const register = async (name: string, email: string) => {
     setIsLoading(true)
     try {
       // TODO: Zamijeniti sa stvarnim API pozivom
@@ -77,8 +75,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(mockUser)
       localStorage.setItem('auth_user', JSON.stringify(mockUser))
       localStorage.setItem('auth_token', 'mock_token_' + Date.now())
-    } catch (error) {
-      throw error
     } finally {
       setIsLoading(false)
     }
