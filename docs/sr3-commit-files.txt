@@ -38,8 +38,10 @@ src/pages/AdminLrcInquiriesPage.tsx
 src/pages/AdminSettingsPage.tsx
 src/pages/NotFoundPage.tsx
 src/providers/AuthProvider.tsx
+supabase/config.toml
 supabase/functions/cleanup-lrc-inquiry-photos/index.ts
 supabase/migrations/20261128212909_sr2_portfolio_storage_admin.sql
 supabase/migrations/20261128212911_sr2_department_intake_guards.sql
 supabase/migrations/20261129175532_lrc_inquiry_private_photos.sql
+supabase/migrations/20261129210030_lrc_photo_cleanup_schedule.sql
 supabase/review/sr2_intake_emergency_rollback.sql

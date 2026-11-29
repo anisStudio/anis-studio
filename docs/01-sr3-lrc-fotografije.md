@@ -49,3 +49,9 @@ Tek nakon zasebnih odobrenja za Git i produkcijske radnje:
 4. Kod povrata sačuvati privatni bucket, prihvaćene fotografije, metapodatke i kompatibilne Interijeri putanje. Stari SR2-only rollback sada izričito odbija rad ako je LRC foto migracija instalirana. Ne koristiti CASCADE; prednost ima mali popravak unaprijed.
 
 Lokalni vizualni portal: `http://127.0.0.1:4180`. Novi obrazac izravno: `http://127.0.0.1:5176/lrc/upit`. Oba služe pregledu; sve primljene LRC fotografije ostaju samo u memoriji lokalnog procesa i nestaju pri njegovu gašenju. „Simuliraj grešku” namjerno vraća pogrešku; „Simuliraj prihvat” omogućuje pregled cijelog uspješnog tijeka bez stvarnog slanja.
+
+## Produkcijska dopuna nakon izričitog odobrenja
+
+Kompatibilni PR #8 objavljen je prije tri glavne migracije. One su zatim primijenjene na projekt cpvofgaknmgnmusypoev uz očuvanje lokalnih verzija migracija i bez seeda. Za odobrenu aktivaciju čišćenja dodana je zasebna migracija 20261129210030_lrc_photo_cleanup_schedule.sql. Omogućuje pg_cron/pg_net, zatvara javni pristup tim shemama i raspoređuje dnevni poziv u 03:20 UTC. URL ciljnog okruženja nalazi se u Vaultu. Token nastaje izravno u bazi i može autorizirati samo cleanup endpoint; postojeći produkcijski API ključevi nisu dohvaćeni niti kopirani. Servisni ključ koristi se samo iz unaprijed postojećeg Edge runtime okruženja za izvršavanje čišćenja.
+
+Edge gateway za ovaj namjenski endpoint koristi verify_jwt=false jer handler sam provjerava poseban Vault token ili postojeći servisni Bearer ključ. Bez njih poziv vraća 403. Funkciju validate_lrc_photo_cleanup_token može izvršavati samo service_role; anon/authenticated ne mogu dohvatiti token niti pristupiti net/cron shemi. Lokalni runtime test proširen je za pogrešan i valjan namjenski token. Pripremljeni raniji opis servisnog ključa u Vaultu ovime je zamijenjen usko ograničenim tokenom.

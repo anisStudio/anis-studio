@@ -27,3 +27,7 @@ Ovaj PR sam po sebi ne daje odobrenje za produkcijsku primjenu. Ne mergeati prij
 Prednost pri povratu ima mali popravak unaprijed. Zadržati prihvaćene privatne fotografije i kompatibilne Interijeri putanje. SR2-only emergency rollback namjerno se zaustavlja ako je instalirana treća migracija; ne koristiti CASCADE.
 
 HTTP status nepoznate SPA rute i dalje je 200 zbog postojećeg Vercel catchalla. Stvarna e-mail dostava nije testirana. Lokalni vizualni portal koristi sintetičke podatke. Produkcija nije mijenjana tijekom pripreme.
+
+## Odobrena produkcijska integracija
+
+Vlasnica je zasebno izričito odobrila merge, migracije, produkcijsku objavu, dnevno čišćenje i kontroliranu provjeru sintetičkim podacima bez e-mailova i rezervacija. PR #8 je prethodno objavljen; tri glavne migracije su primijenjene. Dodatna maintenance migracija 20261129210030_lrc_photo_cleanup_schedule.sql postavlja dnevni Cron/Vault poziv. Edge handler koristi token ograničen na cleanup endpoint, generiran u Vaultu bez dohvata postojećih API tajni. verify_jwt=false prati vlastitu autorizaciju handlera; javni pozivi vraćaju 403. Prvi poziv preko pg_net prošao je; prihvaćene fotografije nikad nisu kandidati automatskog čišćenja. Završna objava ovog PR-a i produkcijska provjera slijede nakon uspješnog previewa ažuriranog commita.
