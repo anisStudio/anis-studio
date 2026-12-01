@@ -22,6 +22,7 @@ import {
   type VrAppointmentLocationPreference,
 } from "../lib/interiors";
 import { AdminInteriorsProjectImageGallery } from "../components/AdminInteriorsProjectImageGallery";
+import { VrPublicLinkPanel } from "../components/VrPublicLinkPanel";
 import { useSettings } from "../hooks/useSettings";
 
 type Project = NonNullable<Awaited<ReturnType<typeof fetchProjectById>>>;
@@ -1686,6 +1687,15 @@ const AdminInteriorsProjectDetailPage: React.FC = () => {
                 );
               })()}
             </section>
+
+            {project.wants_vr && (
+              <VrPublicLinkPanel
+                key={project.id}
+                projectId={project.id}
+                expiresAt={project.vr_public_link_expires_at ?? null}
+                onRenewed={(expiresAt) => setProject(current => current?.id === project.id ? { ...current, vr_public_link_expires_at: expiresAt } : current)}
+              />
+            )}
 
             {/* VR scene */}
             {!(project.wants_vr || vrEnabled) && (

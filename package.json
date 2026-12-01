@@ -51,7 +51,8 @@
     "sr3:storage:http:test": "node scripts/test-sr3-storage-http.mjs",
     "sr3:migrations:test": "node scripts/test-sr2-sql.mjs --review-migrations",
     "sr3:lrc:cleanup:test": "node --experimental-vm-modules scripts/test-sr3-lrc-cleanup.mjs",
-    "routing:test": "node scripts/test-http-routing.mjs"
+    "routing:test": "node scripts/test-http-routing.mjs",
+    "vr:expiry:test": "node scripts/test-vr-link-expiry.mjs"
   },
   "dependencies": {
     "@stripe/stripe-js": "^8.0.0",

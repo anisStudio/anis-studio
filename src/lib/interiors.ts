@@ -75,6 +75,8 @@ export interface Project {
   notes: string | null
   /** Admin: ručna oznaka da je molba za recenziju poslana; null = nije poslano */
   review_request_sent_at: string | null
+  /** Admin-issued public VR access; null means sharing is disabled. */
+  vr_public_link_expires_at?: string | null
 }
 
 /** Globalni admin predložak molbe za recenziju (nije vezan uz pojedini projekt). */
