@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { usePublicDepartmentVisibility } from '../hooks/usePublicDepartmentVisibility'
 import { DecorativeSkyBackdrop } from './DecorativeSkyBackdrop'
 import aboutStudioImage from '../assets/about/anamarija-about.png'
+import LaserSignature from './LaserSignature'
 
 interface AboutSectionProps {
   language: 'hr' | 'en'
@@ -151,6 +152,8 @@ export default function AboutSection({ language, showPageTitle = false }: AboutS
             ))}
           </div>
         </div>
+
+        {showPageTitle ? <LaserSignature language={language} /> : null}
 
         <nav
             className="mt-8 flex flex-wrap justify-center gap-3 sm:mt-10 sm:gap-4"
