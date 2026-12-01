@@ -47,6 +47,7 @@ async function context({
   signedIn = false,
   admin = true,
   verified = false,
+  pending = false,
   aal = 'aal1',
   vr = false,
 } = {}) {
@@ -57,20 +58,22 @@ async function context({
     admin,
     verified,
     aal,
-    factors: verified
-      ? [
-          {
-            id: factorId,
-            factor_type: 'totp',
-            status: 'verified',
-            friendly_name: 'Synthetic authenticator',
-          },
-        ]
-      : [],
+    factors:
+      verified || pending
+        ? [
+            {
+              id: factorId,
+              factor_type: 'totp',
+              status: verified ? 'verified' : 'unverified',
+              friendly_name: 'Synthetic authenticator',
+            },
+          ]
+        : [],
     calls: [],
     passwordChanges: 0,
     logouts: [],
   }
+  let nextFactorNumber = state.factors.length + 1
   const user = () => ({
     id: userId,
     email: 'synthetic@example.invalid',
@@ -184,17 +187,20 @@ async function context({
       return reply({})
     }
     if (path === '/auth/v1/factors' && method === 'POST') {
+      const enrolledId =
+        '40000000-0000-4000-8000-' +
+        String(nextFactorNumber++).padStart(12, '0')
       state.factors = [
         ...state.factors,
         {
-          id: factorId,
+          id: enrolledId,
           factor_type: 'totp',
           status: 'unverified',
           friendly_name: 'Synthetic authenticator',
         },
       ]
       return reply({
-        id: factorId,
+        id: enrolledId,
         type: 'totp',
         totp: {
           qr_code:
@@ -216,16 +222,19 @@ async function context({
           { code: 'mfa_verification_failed', msg: 'Invalid code' },
           422,
         )
-      state.factors = state.factors.map((f) => ({ ...f, status: 'verified' }))
+      state.factors = state.factors.map((f) =>
+        f.id === path.split('/')[4] ? { ...f, status: 'verified' } : f,
+      )
       state.verified = true
       state.aal = 'aal2'
       return reply(session())
     }
-    if (path === '/auth/v1/factors/' + factorId && method === 'DELETE') {
-      state.factors = []
-      state.verified = false
-      state.aal = 'aal1'
-      return reply({ id: factorId })
+    if (path.startsWith('/auth/v1/factors/') && method === 'DELETE') {
+      const removedId = path.split('/')[4]
+      state.factors = state.factors.filter((f) => f.id !== removedId)
+      state.verified = state.factors.some((f) => f.status === 'verified')
+      if (!state.verified) state.aal = 'aal1'
+      return reply({ id: removedId })
     }
     if (path === '/rest/v1/projects')
       return reply({
@@ -362,6 +371,85 @@ try {
     },
   )
   await owner.ctx.close()
+  const abandoned = await context({ signedIn: true, pending: true })
+  const abandonedPage = await abandoned.ctx.newPage()
+  await check(
+    'abandoned unverified enrollment can be removed after reload',
+    async () => {
+      await abandonedPage.goto(base + '/admin/settings')
+      const selector = abandonedPage.getByLabel('Autentifikator za uklanjanje')
+      await selector.waitFor()
+      assert.equal(await selector.inputValue(), factorId)
+      await abandonedPage.reload()
+      await abandonedPage.getByLabel('Autentifikator za uklanjanje').waitFor()
+      await abandonedPage
+        .getByRole('checkbox', { name: /Želim ukloniti/ })
+        .check()
+      await abandonedPage
+        .getByRole('button', { name: 'Ukloni odabrani autentifikator' })
+        .click()
+      await abandonedPage.getByText('Potvrđenih autentifikatora: 0').waitFor()
+      await abandonedPage
+        .getByLabel('Autentifikator za uklanjanje')
+        .waitFor({ state: 'hidden' })
+      assert.equal(abandoned.state.factors.length, 0)
+      assert.equal(abandoned.state.verified, false)
+    },
+  )
+  await abandoned.ctx.close()
+  const multi = await context({ signedIn: true, verified: true, aal: 'aal2' })
+  const multiPage = await multi.ctx.newPage()
+  await check(
+    'removing a pending factor preserves the verified factor and resets consent on selection',
+    async () => {
+      await multiPage.goto(base + '/admin/settings')
+      await multiPage
+        .getByRole('button', { name: 'Dodaj autentifikator' })
+        .click()
+      await multiPage
+        .getByAltText('Privatni QR za vaš autentifikator')
+        .waitFor()
+      const pendingId = multi.state.factors.find(
+        (f) => f.status === 'unverified',
+      ).id
+      await multiPage.reload()
+      const selector = multiPage.getByLabel('Autentifikator za uklanjanje')
+      await selector.waitFor()
+      await selector.selectOption(pendingId)
+      await multiPage.getByRole('checkbox', { name: /Želim ukloniti/ }).check()
+      await selector.selectOption(factorId)
+      assert.equal(
+        await multiPage
+          .getByRole('button', { name: 'Ukloni odabrani autentifikator' })
+          .isDisabled(),
+        true,
+      )
+      await selector.selectOption(pendingId)
+      await multiPage.getByRole('checkbox', { name: /Želim ukloniti/ }).check()
+      await multiPage
+        .getByRole('button', { name: 'Ukloni odabrani autentifikator' })
+        .click()
+      await multiPage.getByText('Potvrđenih autentifikatora: 1').waitFor()
+      await multiPage.waitForFunction(
+        () =>
+          document.querySelectorAll(
+            'select[aria-label="Autentifikator za uklanjanje"] option',
+          ).length === 1,
+      )
+      assert.deepEqual(
+        multi.state.factors.map((f) => f.id),
+        [factorId],
+      )
+      await multiPage.reload()
+      await multiPage
+        .getByRole('heading', {
+          name: 'Sigurnost administratorskog računa',
+          exact: true,
+        })
+        .waitFor()
+    },
+  )
+  await multi.ctx.close()
   const returning = await context({ signedIn: true, verified: true }),
     challenge = await returning.ctx.newPage()
   await check(

@@ -12,6 +12,7 @@ export function AdminMfaPanel({
   const { refreshAuthorization, logout } = useAdminAuth()
   const [factors, setFactors] = useState<Factor[]>([])
   const [factorId, setFactorId] = useState('')
+  const [managedFactorId, setManagedFactorId] = useState('')
   const [qr, setQr] = useState('')
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
@@ -27,9 +28,19 @@ export function AdminMfaPanel({
         setMessage('Provjera faktora nije uspjela. Pokušajte ponovo.')
         return
       }
-      setFactors(data.all.filter((f) => f.factor_type === 'totp'))
+      const totp = data.all.filter((f) => f.factor_type === 'totp')
+      setFactors(totp)
       setReady(true)
-      setFactorId((current) => current || data.totp[0]?.id || '')
+      setFactorId((current) =>
+        data.totp.some((f) => f.id === current)
+          ? current
+          : data.totp[0]?.id || '',
+      )
+      setManagedFactorId((current) =>
+        totp.some((f) => f.id === current)
+          ? current
+          : data.totp[0]?.id || totp[0]?.id || '',
+      )
     } catch {
       setMessage('Veza nije dostupna. Ponovite provjeru faktora.')
     }
@@ -52,6 +63,8 @@ export function AdminMfaPanel({
         return
       }
       setFactorId(data.id)
+      setManagedFactorId(data.id)
+      setConfirmRemoval(false)
       setQr(data.totp.qr_code)
       setCode('')
     } catch {
@@ -86,11 +99,13 @@ export function AdminMfaPanel({
     }
   }
   async function remove() {
-    if (!supabase || busy || !confirmRemoval || !factorId) return
+    if (!supabase || busy || !confirmRemoval || !managedFactorId) return
     setBusy(true)
     setMessage('')
     try {
-      const { error } = await supabase.auth.mfa.unenroll({ factorId })
+      const { error } = await supabase.auth.mfa.unenroll({
+        factorId: managedFactorId,
+      })
       if (error) {
         setMessage(
           'Uklanjanje nije uspjelo. Potvrdite prijavu kodom pa pokušajte ponovo.',
@@ -100,6 +115,7 @@ export function AdminMfaPanel({
       setQr('')
       setCode('')
       setFactorId('')
+      setManagedFactorId('')
       setConfirmRemoval(false)
       await supabase.auth.refreshSession()
       await load()
@@ -200,19 +216,23 @@ export function AdminMfaPanel({
       )}
       {!challengeOnly &&
         ready &&
-        (factorId || factors.some((f) => f.status !== 'verified')) && (
+        (managedFactorId || factors.some((f) => f.status !== 'verified')) && (
           <div className="my-4 space-y-2">
-            {!qr && factors.some((f) => f.status !== 'verified') && (
+            {!qr && factors.length > 0 && (
               <label className="block">
-                Faktor za upravljanje
+                Autentifikator za uklanjanje
                 <select
-                  aria-label="Faktor za upravljanje"
-                  value={factorId}
-                  onChange={(e) => setFactorId(e.target.value)}
+                  aria-label="Autentifikator za uklanjanje"
+                  value={managedFactorId}
+                  onChange={(e) => {
+                    setManagedFactorId(e.target.value)
+                    setConfirmRemoval(false)
+                  }}
                 >
                   {factors.map((f) => (
                     <option key={f.id} value={f.id}>
-                      {f.friendly_name || 'Autentifikator'} ({f.status})
+                      {f.friendly_name || 'Autentifikator'} (
+                      {f.status === 'verified' ? 'potvrđen' : 'nepotvrđen'})
                     </option>
                   ))}
                 </select>
@@ -229,7 +249,7 @@ export function AdminMfaPanel({
             </label>
             <button
               type="button"
-              disabled={busy || !confirmRemoval}
+              disabled={busy || !confirmRemoval || !managedFactorId}
               onClick={() => void remove()}
             >
               Ukloni odabrani autentifikator

@@ -43,7 +43,7 @@ Basic TOTP je besplatan. Zaštita kompromitiranih lozinki je zasebna funkcija Pr
 
 ## Pošta i rezervacije
 
-Dostupna Gmail konekcija nije potvrđeni poslovni račun. Poruke nisu pregledane, označeno 0, obrisano 0. Plan oznaka i ograničenja je u dnevni-rad-mail-plan.md. Povezivanje poslovnog računa jedini je preduvjet stvarne organizacije. SMTP i stvarna dostava ostaju odgođeni.
+Poslovni Gmail potvrđen je zasebnom konekcijom; osobni račun nije korišten. Svih 726 primljenih poruka izvan Spama/Trasha dobilo je aditivne organizacijske oznake nakon provjere uzorka. Početna provjera svake poruke potvrdila je očuvanje izvornih oznaka i pročitanosti. Dodatno je pregledano 26 od 27 poruka označenih Za pregled, uključujući odgovore u nitima; jednu ponudu suradnje vlasnica je izričito odgodila. Jedanaest pregledanih poruka dobilo je još odgovarajuću kategoriju. Oznaka Za pregled ostaje na svih 27 poruka jer nije dopušteno uklanjanje starih oznaka; taj broj nije broj hitnih neodgovorenih zahtjeva. Nisu tražene promjene pročitanosti, brisanje, arhiviranje, Spam/Trash premještanje, uklanjanje oznaka, slanje ni prosljeđivanje. Nisu uvedeni automatski filtri. Pojedinosti samo u agregatima: dnevni-rad-mail-plan.md. SMTP i stvarna dostava ostaju odgođeni.
 
 Produkcijski read-only pregled: Ani’s LRC, Ani’s Interijeri i Ani’s Web Atelier su javno uključeni; LRC forma uključena. Rezervacije: zajednički kapacitet 1, automatski tjedni termini uključeni, horizont 90 dana, trajanje 30 minuta. Nijedna sklopka nije promijenjena.
 
@@ -72,7 +72,8 @@ Izolirani booking SQL: 45 tvrdnji te dva konkurentna testa (zauzimanje termina i
 - Build/TypeScript, ESLint, admin-auth, admin-password i smart-booking unit provjere: prolaze.
 - Routing: 40 React obrazaca, 200 valjanih varijanti i 15 404 putanja, postojeći demo slugovi i službeni cjenik. Vite browser prikaz 404 nije dokaz Vercel HTTP statusa; stvarni hosting provjeriti nakon odobrene objave.
 - Novi dnevni SQL: 32 tvrdnje nad sintetičkim postojećim VR retcima, uključujući odbijanje anon/neadmin pristupa, zadržavanje admin rada, guard intakea, očuvanje podataka i AAL matricu. Ovo je PostgreSQL dokaz grants/RLS; nije predstavljen kao novi produkcijski REST/GraphQL test nakon primjene.
-- Novi dnevni browser: 10 scenarija uz potpuno presretnuti API, uključujući MFA izazov prije privatnih podataka, pogrešan kod, upis/uklanjanje, AAL2 promjenu lozinke, pogrešnu staru lozinku i recovery. Nema stvarnog faktora ili prijave vlasnice.
+- Novi dnevni browser: 12 scenarija uz potpuno presretnuti API, uključujući MFA izazov prije privatnih podataka, pogrešan kod, upis/uklanjanje, AAL2 promjenu lozinke, pogrešnu staru lozinku i recovery. Dodatno je ispravljen odabir nepotvrđenog autentifikatora nakon ponovnog učitavanja: uklanjanje odabranog faktora ne zahvaća drugi potvrđeni faktor, a promjena odabira poništava pristanak na uklanjanje. Nema stvarnog faktora ili prijave vlasnice.
+- Stvarni izolirani PostgREST 16.6 i pg_graphql na PostgreSQL 17.12: 50 tvrdnji REST/GraphQL/RPC i upisne AAL matrice, uz atomsko odbijanje krivog preduvjeta i ponovljene migracije. Svježe sintetičke baze, interna Docker mreža bez objavljenih portova, automatsko uklanjanje samo vlastitih testnih resursa. Nema produkcijskih upisa. Pokretanje: npm run dnevni:api:test; potrebni Docker i već lokalno dostupne slike navedene u skripti.
 - Edge slikovni proxy: 3 runtime scenarija (odbijen interni pristup, dopušten autorizirani pregled, sačuvana javna slika).
 - Booking SQL: 45 tvrdnji + utrka za termin + utrka za mjesečni kapacitet. Edge e-mail payload potpuno presretnut.
 - SR2/SR3: 44 browser scenarija, 24 runtime provjere obrazaca, 208 SQL tvrdnji, ponavljanje migracija s atomskim odbijanjem, rollback rehearsal te konkurentni rate limit i ograničenje datoteka. Cleanup handler testiran samo s mockom, bez ponavljanja stvarnog čišćenja.
@@ -83,3 +84,9 @@ Izolirani booking SQL: 45 tvrdnji te dva konkurentna testa (zauzimanje termina i
 Lokalni screenshotovi (sintetičke fixture, bez stvarnog QR-a) nalaze se u ignoriranoj .sr3-local/dnevni-rad mapi: public-vr-404.png, admin-vr.png, admin-mfa-before-enrollment.png. Nisu javni PR privici. Izvorni nalog ostaje sačuvan kao početna lokalna datoteka i nije uključen u PR.
 
 Produkcija tijekom dnevnog rada: 0 mutacija poslovnih redaka, 0 migracija, 0 objava, 0 e-mailova, 0 upisanih faktora. Oba SQL fajla predstavljaju pripremu za pregled, ne primijenjeno stanje.
+
+## Granica preview provjere i objedinjeni nastavak
+
+Vercel je prethodni preview izgradio uspješno. Zaštićeni preview pri izravnoj HTTP provjeri vraća preusmjeravanje na Vercel SSO, a lokalni CLI nema prijavu. Stoga stvarni HTTP 404 tog previewa nije potvrđen. Zaštita nije oslabljena niti je stvorena nova share poveznica. Sljedeća provjera traži vlasničinu Vercel prijavu.
+
+Objedinjeni popis završnih odobrenja, osobnih koraka i preostalih provjera nalazi se u dnevni-rad-zavrsni-pregled.md. To je pregled pripremljenog rada; nije odobrenje produkcijske objave.
