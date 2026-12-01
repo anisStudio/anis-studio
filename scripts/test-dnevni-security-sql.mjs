@@ -79,8 +79,8 @@ try {
     insert into public.vr_scenes(id,project_id,scene_type,title) values('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001','webxr_scene','Synthetic private scene');
     insert into public.vr_appointments(id,vr_scene_id,scheduled_at,status) values('30000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','2027-01-01','scheduled');
     create table t.fingerprint as select md5((select json_agg(p)::text from public.projects p)||(select json_agg(s)::text from public.vr_scenes s)||(select json_agg(a)::text from public.vr_appointments a)) as value;`,
-      read('supabase/migrations/20261201164155_dnevni_vr_admin_only.sql'),
-      read('supabase/migrations/20261201164158_dnevni_admin_totp_opt_in.sql'),
+      read('supabase/migrations/20261201225516_dnevni_vr_admin_only.sql'),
+      read('supabase/migrations/20261201225710_dnevni_admin_totp_opt_in.sql'),
     ].join('\n'),
   )
   const output = sql(read('scripts/sql/dnevni-security.scenarios.sql'))
