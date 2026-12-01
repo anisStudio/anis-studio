@@ -1,5 +1,7 @@
 # Dnevni rad — završni pregled i preostali koraci
 
+> Povijesni pregled prije objave. Novije produkcijsko stanje i preostali osobni korak: [produkcijska isporuka](dnevni-rad-produkcijska-isporuka.md).
+
 Datum: 1. prosinca 2026., Europe/Zagreb. Radna grana: codex/dnevni-rad. Pregled: https://github.com/anisStudio/anis-studio/pull/11 (draft).
 
 ## Dovršeno samostalno

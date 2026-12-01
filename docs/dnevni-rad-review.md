@@ -1,5 +1,7 @@
 # Dnevni rad — pregled prije objave
 
+> Povijesni pregled prije objave. Novije produkcijsko stanje i preostali osobni korak: [produkcijska isporuka](dnevni-rad-produkcijska-isporuka.md).
+
 Datum: 1. prosinca 2026., Europe/Zagreb. Osnova main: db76c54. Grana: codex/dnevni-rad. Rad je odvojen od izvornog WIP checkouta.
 
 ## Stvarno stanje i pripremljene promjene

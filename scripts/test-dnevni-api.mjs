@@ -116,10 +116,10 @@ async function request(path, role, body, graph = false) {
   return { status, data }
 }
 const vrMigration = read(
-  'supabase/migrations/20261201164155_dnevni_vr_admin_only.sql',
+  'supabase/migrations/20261201225516_dnevni_vr_admin_only.sql',
 )
 const mfaMigration = read(
-  'supabase/migrations/20261201164158_dnevni_admin_totp_opt_in.sql',
+  'supabase/migrations/20261201225710_dnevni_admin_totp_opt_in.sql',
 )
 const baseline = [
   read('scripts/sql/web-atelier-offers.bootstrap.sql'),
