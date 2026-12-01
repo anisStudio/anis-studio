@@ -1,0 +1,36 @@
+.laser-signature {
+  --signature-letter-ink: #44105f;
+  --signature-arc-ink: #874aa6;
+  --signature-rim: #dfabf6;
+  width: 100%;
+  max-width: 50rem;
+  margin: 1.5rem auto 2.5rem;
+  pointer-events: none;
+}
+.laser-signature svg { display: block; width: 100%; height: auto; aspect-ratio: 3; overflow: hidden; }
+.laser-signature .signature-metal-1 { stop-color: #ba6fe3; }
+.laser-signature .signature-metal-2 { stop-color: #29043f; }
+.laser-signature .signature-metal-3 { stop-color: #64168c; }
+.laser-signature .signature-metal-4 { stop-color: #a64dd0; }
+.laser-signature .signature-rim { stroke: var(--signature-rim); }
+.laser-signature .signature-atmosphere { opacity: 0; transition: opacity 0.5s ease; }
+.laser-signature svg[data-state="engraving"] .signature-atmosphere,
+.laser-signature svg[data-state="complete"] .signature-atmosphere { opacity: 0.28; }
+.dark .laser-signature {
+  --signature-letter-ink: #e4c4fa;
+  --signature-arc-ink: #ba88dd;
+  --signature-rim: #edbeff;
+}
+.dark .laser-signature .signature-metal-1 { stop-color: #e1b4ff; }
+.dark .laser-signature .signature-metal-2 { stop-color: #60218c; }
+.dark .laser-signature .signature-metal-3 { stop-color: #ae6ee0; }
+.dark .laser-signature .signature-metal-4 { stop-color: #e1adff; }
+.dark .laser-signature svg[data-state="complete"] .signature-atmosphere { opacity: 0.4; }
+@media (max-width: 639px) {
+  .laser-signature { width: calc(100% + 1rem); max-width: none; margin-inline: -0.5rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .laser-signature [data-stroke] { stroke-dashoffset: 0 !important; }
+  .laser-signature .signature-effects { display: none; }
+  .laser-signature .signature-atmosphere { opacity: 0.44; transition: none; }
+}
