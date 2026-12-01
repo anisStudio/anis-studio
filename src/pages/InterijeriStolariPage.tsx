@@ -13,8 +13,7 @@ interface InterijeriStolariPageProps {
 
 /** Visibility gated by PublicServiceGuard (service=interiors). */
 export default function InterijeriStolariPage({ language }: InterijeriStolariPageProps) {
-  const { settings, isLoading } = useSettings()
-  const vrEnabled = settings?.interiors_vr_enabled ?? false
+  const { isLoading } = useSettings()
 
   const title =
     language === 'hr' ? 'Upit za stolare i studije' : 'Inquiry for carpenters & furniture studios'
@@ -47,7 +46,7 @@ export default function InterijeriStolariPage({ language }: InterijeriStolariPag
             introduction={introduction}
             panoramaSrc="/images/interijeri-upiti/stolari.webp"
           >
-            <InteriorsCarpenterForm language={language} vrEnabled={vrEnabled} />
+            <InteriorsCarpenterForm language={language} />
             <PublicConsultationBooking department="interiors" language={language} />
           </InteriorsFormPageLayout>
         </ErrorBoundary>

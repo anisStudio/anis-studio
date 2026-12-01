@@ -3,7 +3,7 @@
  * Never log password values. Never persist passwords to app tables.
  */
 
-export const ADMIN_PASSWORD_MIN_LENGTH = 8
+export const ADMIN_PASSWORD_MIN_LENGTH = 14
 
 export const ADMIN_PASSWORD_RECOVERY_PATH = '/admin/reset-password'
 export const ADMIN_FORGOT_PASSWORD_PATH = '/admin/forgot-password'

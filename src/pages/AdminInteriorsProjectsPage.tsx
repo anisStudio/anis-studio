@@ -2,7 +2,6 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { fetchProjects, updateProjectStatus, type ProjectListFilters } from "../lib/interiors";
 import { TableSkeleton } from "../components/Skeleton";
-import { useSettings } from "../hooks/useSettings";
 
 function parsePhotorealisticFromNotes(notes: string | null | undefined): boolean {
   if (!notes?.trim()) return false;
@@ -47,8 +46,8 @@ const WANTS_VR_OPTIONS = [
 
 export const AdminInteriorsProjectsPage: React.FC = () => {
   const navigate = useNavigate();
-  const { settings } = useSettings();
-  const vrEnabled = settings?.interiors_vr_enabled ?? false;
+  // Internal VR remains available independently of public visibility.
+  const vrEnabled = true;
 
   const [projects, setProjects] = useState<Project[]>([]);
   const [isLoading, setIsLoading] = useState(true);

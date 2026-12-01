@@ -21,7 +21,7 @@ import {
   validateNewPasswordPair,
 } from '../lib/adminPassword'
 import { getSupabasePublicDiagnostics } from '../lib/supabasePublicConfig'
-import { supabase, isSupabaseConfigured } from '../lib/supabase'
+import { supabase, isSupabaseConfigured, verifyCurrentPassword } from '../lib/supabase'
 
 export interface AdminLoginResult {
   success: boolean
@@ -39,6 +39,8 @@ interface AdminAuthContextValue {
   session: Session | null
   user: User | null
   isAdmin: boolean
+  mfaRequired: boolean
+  refreshAuthorization: () => Promise<void>
   loading: boolean
   /** True after Supabase fires PASSWORD_RECOVERY for this tab. */
   passwordRecoveryActive: boolean
@@ -75,6 +77,7 @@ async function fetchIsAdmin(): Promise<boolean> {
 export const AdminAuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [session, setSession] = useState<Session | null>(null)
   const [isAdmin, setIsAdmin] = useState(false)
+  const [mfaRequired, setMfaRequired] = useState(false)
   const [loading, setLoading] = useState(true)
   const [passwordRecoveryActive, setPasswordRecoveryActive] = useState(false)
 
@@ -90,12 +93,13 @@ export const AdminAuthProvider: React.FC<{ children: ReactNode }> = ({ children 
     inFlightRequestIdRef.current = 0
     setSession(null)
     setIsAdmin(false)
+    setMfaRequired(false)
     setPasswordRecoveryActive(false)
     setLoading(false)
   }, [])
 
   const applySession = useCallback((nextSession: Session | null) => {
-    const userId = nextSession?.user?.id ?? null
+    const userId = nextSession ? nextSession.user.id + ":" + nextSession.access_token : null
     setSession(nextSession)
 
     if (!userId) {
@@ -104,12 +108,13 @@ export const AdminAuthProvider: React.FC<{ children: ReactNode }> = ({ children 
       inFlightUserIdRef.current = null
       inFlightRequestIdRef.current = 0
       setIsAdmin(false)
+      setMfaRequired(false)
       setLoading(false)
       return
     }
 
-    // Same user is already authorized, or a check for this user is still current.
-    // Token refresh must not flip isAdmin off or start another RPC.
+    // Reuse authorization only for the exact current session token.
+    // A refreshed or MFA-verified token needs a new server-side check.
     // A cancelled check must not block the next one.
     if (userId === resolvedUserIdRef.current) {
       return
@@ -126,6 +131,7 @@ export const AdminAuthProvider: React.FC<{ children: ReactNode }> = ({ children 
     inFlightRequestIdRef.current = requestId
     resolvedUserIdRef.current = null
     setIsAdmin(false)
+    setMfaRequired(false)
     setLoading(true)
 
     // Defer the RPC so it does not run inside the auth-state lock.
@@ -135,8 +141,10 @@ export const AdminAuthProvider: React.FC<{ children: ReactNode }> = ({ children 
 
         try {
           const allowed = await fetchIsAdmin()
+          const assurance = await supabase!.auth.mfa.getAuthenticatorAssuranceLevel(nextSession!.access_token)
           if (requestId !== requestIdRef.current) return
 
+          setMfaRequired(!assurance.error && assurance.data?.nextLevel === "aal2" && assurance.data.currentLevel !== "aal2")
           if (allowed) {
             resolvedUserIdRef.current = userId
             setIsAdmin(true)
@@ -148,6 +156,7 @@ export const AdminAuthProvider: React.FC<{ children: ReactNode }> = ({ children 
           const message = err instanceof Error ? err.message : 'unknown error'
           console.error('[AdminAuth] is_admin check failed:', message)
           setIsAdmin(false)
+          setMfaRequired(false)
         } finally {
           if (requestId === requestIdRef.current) {
             inFlightUserIdRef.current = null
@@ -232,6 +241,13 @@ export const AdminAuthProvider: React.FC<{ children: ReactNode }> = ({ children 
       return { success: false, failureKind: failure.kind, error: failure.message }
     }
 
+    // A verified factor must be challenged before is_admin can allow access.
+    const assurance = await supabase.auth.mfa.getAuthenticatorAssuranceLevel((await supabase.auth.getSession()).data.session?.access_token)
+    if (!assurance.error && assurance.data.nextLevel === "aal2" && assurance.data.currentLevel !== "aal2") {
+      setMfaRequired(true)
+      return { success: true }
+    }
+
     // Distinguish auth success vs missing admin role before the UI navigates.
     const allowed = await fetchIsAdmin()
     if (!allowed) {
@@ -293,7 +309,7 @@ export const AdminAuthProvider: React.FC<{ children: ReactNode }> = ({ children 
         return { success: false, error: messageForPasswordValidation(validation) }
       }
 
-      const { error: reauthError } = await supabase.auth.signInWithPassword({
+      const { error: reauthError } = await verifyCurrentPassword({
         email,
         password: currentPassword,
       })
@@ -432,6 +448,15 @@ export const AdminAuthProvider: React.FC<{ children: ReactNode }> = ({ children 
     [clearAuthenticatedState],
   )
 
+  const refreshAuthorization = useCallback(async () => {
+    if (!supabase) return
+    resolvedUserIdRef.current = null
+    inFlightUserIdRef.current = null
+    requestIdRef.current += 1
+    const { data } = await supabase.auth.getSession()
+    applySession(data.session)
+  }, [applySession])
+
   const value = useMemo<AdminAuthContextValue>(() => {
     const user = session?.user ?? null
 
@@ -439,6 +464,8 @@ export const AdminAuthProvider: React.FC<{ children: ReactNode }> = ({ children 
       session,
       user,
       isAdmin,
+      mfaRequired,
+      refreshAuthorization,
       loading,
       passwordRecoveryActive,
       login,
@@ -450,6 +477,8 @@ export const AdminAuthProvider: React.FC<{ children: ReactNode }> = ({ children 
   }, [
     session,
     isAdmin,
+    mfaRequired,
+    refreshAuthorization,
     loading,
     passwordRecoveryActive,
     login,

@@ -36,7 +36,6 @@ const ContactPage = lazy(() => import('./pages/ContactPage'))
 const FAQPage = lazy(() => import('./pages/FAQPage'))
 const CjeniciPage = lazy(() => import('./pages/CjeniciPage'))
 const CjeniciInterijeriPage = lazy(() => import('./pages/CjeniciInterijeriPage'))
-const PublicProjectVrPage = lazy(() => import('./pages/PublicProjectVrPage'))
 
 const AdminLoginPage = lazy(() => import('./pages/AdminLoginPage'))
 const AdminSettingsPage = lazy(() => import('./pages/AdminSettingsPage'))
@@ -222,7 +221,6 @@ function AnimatedRoutes({
               }
             />
             <Route path="/cjenici" element={<CjeniciPage language={language} />} />
-            <Route path="/vr/:projectId" element={<PublicProjectVrPage />} />
             {/* Token-auth status view; outside Web Atelier public launch guard.
                 Bare /pracenje-projekta supports post-scrub sessionStorage restore. */}
             <Route path="/pracenje-projekta" element={<WebAtelierProjectTrackingPage />} />

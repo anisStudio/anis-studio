@@ -16,7 +16,7 @@
       "dest": "/index.html"
     },
     {
-      "src": "^/(?:vr/[^/]+|pracenje-projekta(?:/[^/]+)?)/*$",
+      "src": "^/(?:pracenje-projekta(?:/[^/]+)?)/*$",
       "dest": "/index.html"
     },
     {

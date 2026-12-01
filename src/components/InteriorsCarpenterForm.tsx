@@ -5,7 +5,7 @@ import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { trackEvent } from '../lib/analytics'
-import { createCarpenter, createProject, uploadProjectFileToStorage, type VrPackagePreference } from '../lib/interiors'
+import { createCarpenter, createProject, uploadProjectFileToStorage } from '../lib/interiors'
 import { UploadProgress } from './UploadProgress'
 
 export interface CarpenterProjectFormValues {
@@ -50,14 +50,10 @@ export interface CarpenterProjectFormValues {
 
   wantsPhotorealisticRender: boolean
 
-  wantsVr: boolean
-  vrForClientsPerYear: string
-  vrNeeds: string[]
 }
 
 interface InteriorsCarpenterFormProps {
   language?: 'hr' | 'en'
-  vrEnabled?: boolean
 }
 
 const INITIAL_VALUES: CarpenterProjectFormValues = {
@@ -102,16 +98,8 @@ const INITIAL_VALUES: CarpenterProjectFormValues = {
 
   wantsPhotorealisticRender: false,
 
-  wantsVr: false,
-  vrForClientsPerYear: '',
-  vrNeeds: [],
 }
 
-const VR_NEEDS_OPTIONS = [
-  'VR prezentacija kod Ane u studiju',
-  'Materijali (slike/video iz VR-a) za prezentaciju tvom klijentu',
-  'Online 3D/VR link za tvog klijenta',
-]
 
 const SERVICES_NEEDED_OPTIONS: { value: string; label: string }[] = [
   { value: '3d_vizualizacija', label: '3D vizualizacija za klijenta' },
@@ -120,7 +108,7 @@ const SERVICES_NEEDED_OPTIONS: { value: string; label: string }[] = [
   { value: 'ostalo', label: 'Ostalo' },
 ]
 
-export function InteriorsCarpenterForm({ language = 'hr', vrEnabled = false }: InteriorsCarpenterFormProps) {
+export function InteriorsCarpenterForm({ language = 'hr' }: InteriorsCarpenterFormProps) {
   const inputClass =
     "w-full rounded-xl border border-slate-200 dark:border-lavender/20 bg-white/80 dark:bg-white/10 px-3 py-2 text-sm shadow-inner focus:outline-none focus:ring-2 focus:ring-violet-100 dark:focus:ring-violet-900/30 focus:border-violet-400 dark:focus:border-violet-500 text-plum/90 dark:text-pearl placeholder:text-plum/60 dark:placeholder:text-pearl/50";
 
@@ -251,13 +239,6 @@ export function InteriorsCarpenterForm({ language = 'hr', vrEnabled = false }: I
       newErrors.contactPreference = language === 'hr' ? 'Molim te odaberi način kontaktiranja.' : 'Please select contact preference.'
     }
 
-    const vrClientCount = form.querySelector<HTMLInputElement>('#vrForClientsPerYear')
-    if (vrClientCount && !vrClientCount.validity.valid) {
-      newErrors.vrForClientsPerYear = language === 'hr'
-        ? 'Unesite cijeli broj veći od nule.'
-        : 'Enter a whole number greater than zero.'
-    }
-
     const firstErrorField = Object.keys(newErrors)[0] || null
     return { isValid: Object.keys(newErrors).length === 0, errors: newErrors, firstErrorField }
   }
@@ -300,21 +281,6 @@ export function InteriorsCarpenterForm({ language = 'hr', vrEnabled = false }: I
       if (values.budget) {
         const parsed = parseFloat(values.budget.replace(/[^\d.,]/g, '').replace(',', '.'))
         if (!isNaN(parsed) && parsed > 0) budget = parsed
-      }
-
-      let vrForClientsPerYear: number | null = null
-      if (values.wantsVr && values.vrForClientsPerYear) {
-        const parsed = parseInt(values.vrForClientsPerYear, 10)
-        if (!isNaN(parsed) && parsed > 0) vrForClientsPerYear = parsed
-      }
-
-      let vrPackagePreference: VrPackagePreference = null
-      if (values.wantsVr && values.vrNeeds.length > 0) {
-        if (values.vrNeeds.includes('Online 3D/VR link za tvog klijenta')) {
-          vrPackagePreference = '3d_vr_online'
-        } else {
-          vrPackagePreference = '3d_vr'
-        }
       }
 
       const notesParts: string[] = []
@@ -362,7 +328,7 @@ export function InteriorsCarpenterForm({ language = 'hr', vrEnabled = false }: I
         email: values.email.trim(),
         phone: values.phone.trim() || null,
         uses_corpus: values.usesCorpus,
-        estimated_vr_projects_per_year: vrForClientsPerYear,
+        estimated_vr_projects_per_year: null,
         notes: combinedNotes,
       })
 
@@ -373,9 +339,9 @@ export function InteriorsCarpenterForm({ language = 'hr', vrEnabled = false }: I
         carpenter_id: carpenter.id,
         drawn_by: 'ani',
         uses_corpus: values.usesCorpus,
-        wants_vr: values.wantsVr,
-        vr_location_preference: values.wantsVr ? 'studio' : null,
-        vr_package_preference: vrPackagePreference,
+        wants_vr: false,
+        vr_location_preference: null,
+        vr_package_preference: null,
         status: 'inquiry',
         space_type: values.spaceType || values.projectType || null,
         area_m2: areaM2,
@@ -878,73 +844,6 @@ export function InteriorsCarpenterForm({ language = 'hr', vrEnabled = false }: I
           </label>
         </div>
       </fieldset>
-
-      {/* VR opcije — samo kad je vrEnabled */}
-      {vrEnabled && (
-        <fieldset className="space-y-4 rounded-2xl bg-white/70 dark:bg-white/8 p-5 sm:p-6 md:p-7 shadow-sm ring-1 ring-slate-100 dark:ring-slate-700/50">
-          <legend className="sr-only">VR opcije</legend>
-          <div className="mb-3 text-lg font-semibold leading-snug text-plum/90 dark:text-pearl" aria-hidden="true">
-            VR opcije
-          </div>
-
-          <div>
-            <label className="flex items-start gap-2 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                className="mt-1 accent-violet-500"
-                checked={values.wantsVr}
-                onChange={e => handleChange('wantsVr', e.target.checked)}
-              />
-              <span>{language === 'hr' ? 'Želim VR obilazak prostora za svog klijenta' : 'I want VR walkthrough for my client'}</span>
-            </label>
-          </div>
-
-          {values.wantsVr && (
-            <>
-              <div>
-                <label className="block space-y-1 text-sm sm:text-base text-plum/90 dark:text-pearl">
-                  <span>{language === 'hr' ? 'Za koliko klijenata godišnje bi ti otprilike trebao VR?' : 'For how many clients per year would you approximately need VR?'}</span>
-                  <input
-                    type="number"
-                    id="vrForClientsPerYear"
-                    aria-invalid={Boolean(errors.vrForClientsPerYear)}
-                    aria-describedby={errors.vrForClientsPerYear ? 'carpenter-vrForClientsPerYear-error' : undefined}
-                    className={inputClass}
-                    value={values.vrForClientsPerYear}
-                    onChange={e => handleChange('vrForClientsPerYear', e.target.value)}
-                    placeholder="npr. 10"
-                    min="1"
-                  />
-                </label>
-                {errors.vrForClientsPerYear && (
-                  <p id="carpenter-vrForClientsPerYear-error" className="interiors-field-error mt-1 text-sm">
-                    {errors.vrForClientsPerYear}
-                  </p>
-                )}
-              </div>
-
-              <div>
-                <p className="text-sm sm:text-base font-medium text-plum/90 dark:text-pearl mb-2">
-                  {language === 'hr' ? 'Što trebaš od mene?' : 'What do you need from me?'}
-                </p>
-                <div className="grid gap-2 sm:grid-cols-1">
-                  {VR_NEEDS_OPTIONS.map(option => (
-                    <label key={option} className="flex items-start gap-2 text-sm text-slate-700">
-                      <input
-                        type="checkbox"
-                        className="mt-1 accent-violet-500"
-                        checked={values.vrNeeds.includes(option)}
-                        onChange={() => handleToggleMulti('vrNeeds', option)}
-                      />
-                      <span>{option}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-            </>
-          )}
-        </fieldset>
-      )}
 
       {isUploading && (
         <div className="mt-4 rounded-xl bg-white/90 px-4 py-4 shadow-sm border border-violet-200">

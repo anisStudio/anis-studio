@@ -17,7 +17,7 @@ import {
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 
-assert.equal(ADMIN_PASSWORD_MIN_LENGTH, 8)
+assert.equal(ADMIN_PASSWORD_MIN_LENGTH, 14)
 assert.equal(
   buildAdminPasswordRecoveryRedirectTo('https://anislrc.hr'),
   'https://anislrc.hr/admin/reset-password',
@@ -39,28 +39,28 @@ assert.equal(
 )
 assert.equal(
   validateNewPasswordPair({
-    newPassword: 'long-enough',
-    confirmPassword: 'different1',
+    newPassword: 'long-enough-password',
+    confirmPassword: 'different-password',
   }),
   'mismatch',
 )
 assert.equal(
   validateNewPasswordPair({
-    newPassword: 'long-enough',
-    confirmPassword: 'long-enough',
-    currentPassword: 'long-enough',
+    newPassword: 'long-enough-password',
+    confirmPassword: 'long-enough-password',
+    currentPassword: 'long-enough-password',
   }),
   'same_as_current',
 )
 assert.equal(
   validateNewPasswordPair({
-    newPassword: 'long-enough',
-    confirmPassword: 'long-enough',
+    newPassword: 'long-enough-password',
+    confirmPassword: 'long-enough-password',
     currentPassword: 'old-password',
   }),
   null,
 )
-assert.match(messageForPasswordValidation('too_short'), /8/)
+assert.match(messageForPasswordValidation('too_short'), /14/)
 
 const expired = parseAuthCallbackParams(
   'https://anislrc.hr/#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired',

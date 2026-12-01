@@ -22,7 +22,6 @@ import {
   type VrAppointmentLocationPreference,
 } from "../lib/interiors";
 import { AdminInteriorsProjectImageGallery } from "../components/AdminInteriorsProjectImageGallery";
-import { useSettings } from "../hooks/useSettings";
 
 type Project = NonNullable<Awaited<ReturnType<typeof fetchProjectById>>>;
 type Client = NonNullable<Awaited<ReturnType<typeof fetchClientById>>>;
@@ -185,8 +184,8 @@ const AdminInteriorsProjectDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
-  const { settings } = useSettings();
-  const vrEnabled = settings?.interiors_vr_enabled ?? false;
+  // Internal VR remains available independently of public visibility.
+  const vrEnabled = true;
 
   const [project, setProject] = useState<Project | null>(null);
   const reviewProjectRef = useRef(project);

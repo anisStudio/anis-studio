@@ -30,7 +30,7 @@ for (const path of paths) {
     validCases++
   }
 }
-for (const path of ['/ne-postoji', '/lrc/ne-postoji', '/interijeri/ne-postoji', '/web-atelier/ne-postoji', '/admin/ne-postoji', '/admin/settings/extra', '/vr', '/vr/id/extra', '/pracenje-projekta/token/extra', '/dev/web-atelier', '/assets/missing.js', '/missing.png', '/web-atelier/demo/ne-postoji']) {
+for (const path of ['/ne-postoji', '/lrc/ne-postoji', '/interijeri/ne-postoji', '/web-atelier/ne-postoji', '/admin/ne-postoji', '/admin/settings/extra', '/vr', '/vr/id', '/VR/00000000-0000-4000-8000-000000000001/', '/vr/id/extra', '/pracenje-projekta/token/extra', '/dev/web-atelier', '/assets/missing.js', '/missing.png', '/web-atelier/demo/ne-postoji']) {
   const route = response(path)
   assert.equal(route?.status, 404, path)
   assert.equal(route?.dest, '/index.html', path)
@@ -41,4 +41,4 @@ const slugs = demoSource.match(/WEB_ATELIER_DEMO_SLUGS = \[(.*?)\]/)[1].match(/'
 for (const slug of slugs) assert.equal(response('/web-atelier/demo/' + slug)?.status ?? 200, 200, slug)
 assert.equal(response('/sluzbeni-cjenik').status, 308)
 assert.equal(response('/sluzbeni-cjenik/').headers.Location, 'https://cjenici.parra.hr/javno/ani-s-studio')
-console.log(`PASS: ${paths.size} production route patterns, ${validCases} valid URL variants, 13 unknown URLs and all demo slugs, pricing redirect and filesystem order.`)
+console.log(`PASS: ${paths.size} production route patterns, ${validCases} valid URL variants, 15 unknown URLs and all demo slugs, pricing redirect and filesystem order.`)

@@ -19,8 +19,10 @@ Provjere:
 Pregled: http://127.0.0.1:4184/nema-ove-stranice (lokalni server).
 Lokalni pregled ne koristi produkcijske Supabase postavke; navigacija prikazuje rezervne zadane odjele. To nije promjena produkcijske vidljivosti odjela.
 
-Ogranicenja: usmjeravanje prepoznaje putanje, ne provjerava postojanje poslovnog zapisa za dinamicke VR ID-eve, admin ID-eve ili tokene. Njihovu valjanost i pristup i dalje provjerava postojeca aplikacija. Navigacija unutar vec ucitane SPA aplikacije ne stvara novi dokumentni HTTP odgovor; 404 se odnosi na izravni GET/HEAD ili osvjezavanje nepoznate adrese.
+Ogranicenja: usmjeravanje prepoznaje putanje, ne provjerava postojanje poslovnog zapisa za dinamicke admin ID-eve ili tokene. Njihovu valjanost i pristup i dalje provjerava postojeca aplikacija. Navigacija unutar vec ucitane SPA aplikacije ne stvara novi dokumentni HTTP odgovor; 404 se odnosi na izravni GET/HEAD ili osvjezavanje nepoznate adrese.
 
 Status pripreme: vlasnica je nakon lokalnog pregleda izricito odobrila push i objavu. Slijedi provjera stvarnih HTTP odgovora na Vercel previewju prije spajanja u main, zatim provjera domene anislrc.hr. Ova izmjena ne zahtijeva migracije. Nema pristupa poslovnim podacima ni promjene baze u ovoj doradi.
 
 Reference: https://vercel.com/docs/build-output-api/configuration i https://vercel.com/docs/project-configuration/vercel-json.
+
+Dnevni rad: javna /vr/:projectId ruta uklonjena je iz Reacta i hosting allowliste; sve /vr adrese sada pripadaju 404 pravilu. Interni VR ostaje na zasticenoj admin ruti projekta.

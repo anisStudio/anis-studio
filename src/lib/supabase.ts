@@ -28,3 +28,17 @@ if (!isSupabaseConfigured) {
 
 export const supabase = client
 
+
+/** Verify the current password without downgrading the active AAL2 session. */
+export async function verifyCurrentPassword(credentials: { email: string; password: string }) {
+  const verifier = createClient(supabaseUrl!, supabaseAnonKey!, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'anis-password-confirmation' },
+  })
+  try {
+    const { error } = await verifier.auth.signInWithPassword(credentials)
+    return { error }
+  } finally {
+    // Scope local revokes only the temporary session, never the active admin session.
+    await verifier.auth.signOut({ scope: 'local' })
+  }
+}

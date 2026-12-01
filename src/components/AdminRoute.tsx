@@ -1,6 +1,7 @@
 import React from 'react'
 import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
+import { AdminMfaPanel } from './AdminMfaPanel'
 import { useAdminAuth } from '../providers/AdminAuthProvider'
 
 interface AdminRouteProps {
@@ -9,8 +10,10 @@ interface AdminRouteProps {
 }
 
 const AdminRoute: React.FC<AdminRouteProps> = ({ children, publicLayout }) => {
-  const { isAdmin, loading } = useAdminAuth()
+  const { isAdmin, loading, mfaRequired } = useAdminAuth()
   const location = useLocation()
+
+  if (mfaRequired) return <AdminMfaPanel challengeOnly />
 
   if (loading) {
     return (

@@ -177,6 +177,21 @@ const mockMailResult = await book({ env: mailEnv, fetchImpl: successWithMockMail
 assert.equal(mockMailResult.status, 200)
 assert.equal(successWithMockMail.calls.length, 2)
 
+// Exercise the real provider payload with a fully intercepted fetch. No mail leaves this process.
+const capturedMail = mockFetch([
+  siteverify({ success: true, hostname: 'anislrc.hr', 'error-codes': [] }),
+  rpcOk({ reservation_id: RESERVATION_ID, department: 'interiors', starts_at: '2027-01-15T09:00:00+00:00', ends_at: '2027-01-15T11:00:00+00:00', replay: false }),
+  () => new Response(JSON.stringify({ id: 'local-capture' }), { status: 200 }),
+])
+const captureResult = await book({ env: env({ bookingOwnerEmail: 'owner@example.invalid', bookingEmailProvider: 'resend', resendApiKey: 'synthetic-only' }), fetchImpl: capturedMail.fetchImpl })
+assert.equal(captureResult.status, 200)
+assert.equal(capturedMail.calls.length, 3)
+assert.equal(capturedMail.calls[2].url, 'https://api.resend.com/emails')
+const capturedPayload = JSON.parse(capturedMail.calls[2].body)
+assert.deepEqual(capturedPayload.to, ['owner@example.invalid'])
+assert.match(capturedPayload.text, /ID rezervacije:/)
+assert.match(capturedPayload.text, /Europe\/Zagreb/)
+assert.match(capturedPayload.text, /ana@example.com/)
 const replayOk = mockFetch([
   siteverify({ success: true, hostname: 'anislrc.hr', 'error-codes': [] }),
   rpcOk({
