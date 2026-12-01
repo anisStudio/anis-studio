@@ -65,7 +65,7 @@ const PublicProjectVrPage: React.FC = () => {
 
         if (!isCancelled) {
           if (!projectData) {
-            setError("Projekt nije pronađen. Provjerite link koji ste dobili.");
+            setError("VR poveznica nije dostupna ili je istekla. Za novi pristup javite se Ani’s Studiju.");
             setIsLoading(false);
             return;
           }
@@ -129,6 +129,7 @@ const PublicProjectVrPage: React.FC = () => {
     return (
       <div className="min-h-screen bg-slate-50 px-4 py-8">
         <div className="mx-auto max-w-3xl">
+          <PageSEO title="VR poveznica nije dostupna" description="Za novi pristup VR pregledu javite se Ani’s Studiju." noIndex />
           <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
             {error}
           </div>
@@ -142,7 +143,7 @@ const PublicProjectVrPage: React.FC = () => {
       <div className="min-h-screen bg-slate-50 px-4 py-8">
         <div className="mx-auto max-w-3xl">
           <div className="rounded-md border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
-            Projekt nije pronađen. Provjerite link koji ste dobili.
+            VR poveznica nije dostupna ili je istekla. Za novi pristup javite se Ani’s Studiju.
           </div>
         </div>
       </div>
