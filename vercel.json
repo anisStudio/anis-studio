@@ -1,10 +1,40 @@
 {
-  "redirects": [
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "routes": [
     {
-      "source": "/sluzbeni-cjenik",
-      "destination": "https://cjenici.parra.hr/javno/ani-s-studio",
-      "permanent": true
+      "src": "^/sluzbeni-cjenik/?$",
+      "status": 308,
+      "headers": {
+        "Location": "https://cjenici.parra.hr/javno/ani-s-studio"
+      }
+    },
+    {
+      "handle": "filesystem"
+    },
+    {
+      "src": "^/(?:lrc(?:/upit)?|interijeri(?:/(?:klijenti|stolari))?|web-atelier(?:/(?:upit|demo/(?:cvjecarna|grooming|interijeri)))?|o-nama|kontakt|faq|cjenici(?:/interijeri)?|ostavi-recenziju|politika-privatnosti|starlink-hrvatska|pregled/naslovnica)?/*$",
+      "dest": "/index.html"
+    },
+    {
+      "src": "^/(?:vr/[^/]+|pracenje-projekta(?:/[^/]+)?)/*$",
+      "dest": "/index.html"
+    },
+    {
+      "src": "^/admin(?:/(?:login|forgot-password|reset-password|settings|preview|lrc-products|lrc-homepage-images|lrc-inquiries|interiors-projects|portfolio|reviews|web-atelier-inquiries|web-atelier-offers|web-atelier-projects|availability))?/*$",
+      "dest": "/index.html"
+    },
+    {
+      "src": "^/admin/(?:interiors-projects|web-atelier-inquiries|web-atelier-offers|web-atelier-projects)/[^/]+/*$",
+      "dest": "/index.html"
+    },
+    {
+      "src": "^/.*$",
+      "dest": "/index.html",
+      "status": 404,
+      "headers": {
+        "X-Robots-Tag": "noindex",
+        "Cache-Control": "no-store"
+      }
     }
-  ],
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  ]
 }
