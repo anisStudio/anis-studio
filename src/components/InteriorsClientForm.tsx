@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { useAdminStore, type AdminStoreState } from '../lib/admin.store'
 import { trackEvent } from '../lib/analytics'
-import { createClient, createProject, uploadProjectFileToStorage, type VrLocationPreference, type VrPackagePreference } from '../lib/interiors'
+import { createClient, createProject, uploadProjectFileToStorage } from '../lib/interiors'
 import {
   MAX_INSPIRATION_IMAGES,
   MAX_PROJECT_FILE_SIZE_BYTES,
@@ -55,9 +55,6 @@ export interface ClientProjectFormValues {
   contactPreference: string
   contactTime: string
 
-  wantsVr: boolean
-  vrLocationPreference: VrLocationPreference | null
-  vrPackagePreference: VrPackagePreference | null
 
   /** Optional add-on; stored in project notes until DB field exists */
   wantsPhotorealisticRender: boolean
@@ -107,9 +104,6 @@ const INITIAL_VALUES: ClientProjectFormValues = {
   contactPreference: '',
   contactTime: '',
 
-  wantsVr: false,
-  vrLocationPreference: null,
-  vrPackagePreference: null,
 
   wantsPhotorealisticRender: false,
 }
@@ -187,44 +181,6 @@ export function InteriorsClientForm({ onSubmit, language = 'hr' }: InteriorsClie
     success: {
       hr: 'Hvala ti na povjerenju! Tvoj upit za interijerski projekt je zaprimljen. Javit ću ti se povratno s informacijama i prijedlozima u najkraćem mogućem roku.',
       en: 'Thank you for your trust! Your interior project inquiry has been received. I will get back to you with information and proposals as soon as possible.'
-    },
-    vr: {
-      wantsVr: {
-        hr: 'Želim ponudu i za VR šetnju mojim budućim interijerom',
-        en: 'I want a quote for VR walkthrough of my future interior'
-      },
-      locationTitle: {
-        hr: 'Gdje želite VR prezentaciju?',
-        en: 'Where would you like the VR presentation?'
-      },
-      locationStudio: {
-        hr: 'Kod Ane u studiju',
-        en: 'At Ana\'s studio'
-      },
-      locationClientHome: {
-        hr: 'Kod mene doma',
-        en: 'At my home'
-      },
-      locationUnsure: {
-        hr: 'Nisam siguran, treba mi savjet',
-        en: 'I\'m not sure, I need advice'
-      },
-      packageTitle: {
-        hr: 'Koji VR paket vas zanima?',
-        en: 'Which VR package interests you?'
-      },
-      package3dVr: {
-        hr: '3D projekt + VR obilazak',
-        en: '3D project + VR walkthrough'
-      },
-      package3dVrOnline: {
-        hr: '3D + VR + online za obitelj',
-        en: '3D + VR + online for family'
-      },
-      packageUnsure: {
-        hr: 'Nisam siguran',
-        en: 'I\'m not sure'
-      }
     },
     error: {
       hr: 'Greška pri spremanju, pokušaj ponovno.',

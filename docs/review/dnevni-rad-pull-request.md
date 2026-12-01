@@ -1,0 +1,9 @@
+Javni /vr/:projectId i tri SECURITY DEFINER RPC-a mogli su izložiti VR projekt poznatim UUID-om unatoč isključenoj sklopki. Ova promjena uklanja javni UI/hosting ulaz i VR polja obrasca, povlači javne RPC ovlasti te dodaje restriktivni RLS i intake guard. Interna administracija scena i termina ostaje dostupna. Poslovni podaci i cijene se ne mijenjaju.
+
+Pripremljen je dobrovoljni TOTP s poslužiteljskim is_admin/AAL pravilom nakon osobne potvrde faktora, MFA prijavnim i recovery izazovom, sigurnom potvrdom stare lozinke bez spuštanja aktivne AAL2 sesije te minimalno 14 znakova za novu lozinku u UI-u. Slikovni proxy provjerava korisnikov JWT. Uske sigurnosne nadogradnje: react-router-dom 7.18.7 i cross-spawn 7.1.2.
+
+Validacija: build/TypeScript i lint; routing (40 obrazaca/200 varijanti/15 nepoznatih putanja); 32 nova SQL i 10 novih browser scenarija; 3 Edge image-proxy slučaja; 45 booking SQL provjera s dva konkurentna testa; presretnuti e-mail tok; 44 postojeća browser scenarija, 24 form assertions i 208 SQL assertions s migracijskim i konkurentnim regresijama. Oba npm audita: 0 ranjivosti.
+
+Dvije migracije su pripremljene, nisu primijenjene: 20261201164155_dnevni_vr_admin_only.sql i 20261201164158_dnevni_admin_totp_opt_in.sql. Ne primjenjivati stari public-link migration niti spajati javni VR PR #10. Nema produkcijskog mergea/deploymenta, novih troškova ili produkcijskih testnih redaka. MFA, lozinka i SMTP nisu aktivirani/promijenjeni. Poslovni Gmail nije potvrđen kao dostupna konekcija: 0 poruka pročitano/označeno/obrisano; pripremljen je samo plan oznaka.
+
+Pregled, redoslijed primjene, granice provjere i vlasničin upis/oporavak: docs/dnevni-rad-review.md. Plan pošte: docs/dnevni-rad-mail-plan.md. Nakon pregleda treba odobriti objavu, točne migracije i Edge proxy; stvarne HTTP/REST/GraphQL provjere slijede nakon primjene. TOTP QR, lozinke i kodove vlasnica unosi osobno.

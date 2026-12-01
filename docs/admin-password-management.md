@@ -11,7 +11,7 @@
 Promjena lozinke:
 
 1. Zahtijeva prijavljenog admina (`is_admin()`).
-2. Ponovna prijava trenutačnom lozinkom (`signInWithPassword`).
+2. Provjera trenutačne lozinke u odvojenom klijentu bez pohrane sesije; privremena sesija odjavljuje se s `scope: local`, pa aktivna AAL2 sesija ostaje sačuvana.
 3. Ažuriranje preko `supabase.auth.updateUser({ password })`.
 4. Lozinka se **ne** sprema u tablice aplikacije.
 
@@ -63,3 +63,5 @@ https://anis-studio-xxxx-anamarijas-projects-bbe91a00.vercel.app/admin/reset-pas
 5. Spremi → test na Preview/produkciji: Forgot password → e-mail → otvoriti poveznicu **jednom**.
 
 Ne dodavajte proizvoljne vanjske domene u Redirect URLs.
+
+Nove lozinke u obrascu traže najmanje 14 znakova. Produkcijska Auth postavka minimalne duljine zaseban je korak za pregled; postojeća lozinka nije promijenjena. TOTP i postupno uključivanje opisani su u dnevni-rad-review.md.

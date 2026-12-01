@@ -30,7 +30,12 @@ async function readerId(supabaseUrl: string, serviceKey: string, authorization: 
   })
   if (!userResponse.ok) return null
   const user = (await userResponse.json()) as { id?: string }
-  return user.id && UUID.test(user.id) ? user.id : null
+  if (!user.id || !UUID.test(user.id)) return null
+  // Forward the verified user's JWT: a service-role allowlist lookup alone loses AAL.
+  const adminResponse = await fetch(supabaseUrl + '/rest/v1/rpc/is_admin', {
+    method: 'POST', headers: { Authorization: authorization, apikey: serviceKey, 'Content-Type': 'application/json' }, body: '{}',
+  })
+  return adminResponse.ok && (await adminResponse.json()) === true ? user.id : null
 }
 
 async function isImageAllowed(

@@ -6,6 +6,7 @@ import {
   EXPECTED_SUPABASE_PROJECT_REF,
   getSupabasePublicDiagnostics,
 } from '../lib/supabasePublicConfig'
+import { AdminMfaPanel } from '../components/AdminMfaPanel'
 import { useAdminAuth } from '../providers/AdminAuthProvider'
 
 export default function AdminLoginPage() {
@@ -15,7 +16,7 @@ export default function AdminLoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const { login, isAdmin, loading, user } = useAdminAuth()
+  const { login, isAdmin, loading, user, mfaRequired } = useAdminAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const diagnostics = getSupabasePublicDiagnostics()
@@ -48,6 +49,8 @@ export default function AdminLoginPage() {
     setError(result.error ?? 'Prijava nije uspjela.')
     setIsSubmitting(false)
   }
+
+  if (mfaRequired) return <AdminMfaPanel challengeOnly />
 
   if (loading) {
     return (

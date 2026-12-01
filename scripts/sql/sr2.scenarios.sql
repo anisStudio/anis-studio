@@ -1,3 +1,17 @@
+-- Pick distinct open future workdays so the switch matrix does not land on Christmas.
+-- This fixture uses the real closure logic; holiday behavior is tested in the booking suite.
+create function t.open_booking_start(p_rank integer) returns timestamptz
+language sql stable security definer as $$
+  select starts_at from (
+    select ((current_date + d)::timestamp + interval '10 hours') at time zone 'Europe/Zagreb' as starts_at
+    from generate_series(2,85) d
+    where extract(isodow from current_date + d) between 1 and 5
+  ) days
+  where not public.booking_interval_is_closed('lrc',starts_at,starts_at+interval '1 hour')
+    and not public.booking_interval_is_closed('interiors',starts_at,starts_at+interval '1 hour')
+    and not public.booking_interval_is_closed('web_atelier',starts_at,starts_at+interval '1 hour')
+  order by starts_at offset (p_rank-1) limit 1;
+$$;
 select t.as_admin();
 insert into public.clients(name,email) values('Existing Client','existing-client@example.invalid') returning id as existing_client \gset
 insert into public.carpenters(company_name,contact_name,email) values('Existing Company','Existing Contact','existing-carpenter@example.invalid') returning id as existing_carpenter \gset
@@ -39,13 +53,13 @@ select t.fails(format($q$select public.create_public_inquiry_project('Existing i
 select t.fails(format($q$select public.create_public_inquiry_project('Existing identity test','carpenter',null,%L::uuid,false,false,null,null,null,null,null,null)$q$, :'existing_carpenter'),'department_unavailable','matrix 0 user carpenter project denied');
 select t.as_postgres();
 select t.fails($q$select t.mk_inquiry()$q$,'department_unavailable','matrix 0 privileged WA RPC');
-select t.as_admin(); select public.admin_create_department_availability_window('lrc', 'Synthetic slot', now()+interval '2 days', now()+interval '2 days 1 hour',1,null) as slot \gset
+select t.as_admin(); select public.admin_create_department_availability_window('lrc', 'Synthetic slot', t.open_booking_start(2), t.open_booking_start(2)+interval '1 hour',1,null) as slot \gset
 select t.as_service();
 select t.fails(format($q$select public.public_book_consultation_slot('lrc',%L::uuid,'Synthetic User','0-lrc@example.invalid','0911111111','Synthetic booking description',gen_random_uuid(),'synthetic-0-lrc')$q$, :'slot'), 'department_unavailable', 'matrix 0 service booking lrc denied');
-select t.as_admin(); select public.admin_create_department_availability_window('interiors', 'Synthetic slot', now()+interval '3 days', now()+interval '3 days 1 hour',1,null) as slot \gset
+select t.as_admin(); select public.admin_create_department_availability_window('interiors', 'Synthetic slot', t.open_booking_start(3), t.open_booking_start(3)+interval '1 hour',1,null) as slot \gset
 select t.as_service();
 select t.fails(format($q$select public.public_book_consultation_slot('interiors',%L::uuid,'Synthetic User','0-interiors@example.invalid','0911111111','Synthetic booking description',gen_random_uuid(),'synthetic-0-interiors')$q$, :'slot'), 'department_unavailable', 'matrix 0 service booking interiors denied');
-select t.as_admin(); select public.admin_create_department_availability_window('web_atelier', 'Synthetic slot', now()+interval '4 days', now()+interval '4 days 1 hour',1,null) as slot \gset
+select t.as_admin(); select public.admin_create_department_availability_window('web_atelier', 'Synthetic slot', t.open_booking_start(4), t.open_booking_start(4)+interval '1 hour',1,null) as slot \gset
 select t.as_service();
 select t.fails(format($q$select public.public_book_consultation_slot('web_atelier',%L::uuid,'Synthetic User','0-web_atelier@example.invalid','0911111111','Synthetic booking description',gen_random_uuid(),'synthetic-0-web_atelier')$q$, :'slot'), 'department_unavailable', 'matrix 0 service booking web_atelier denied');
 select t.as_postgres(); update public.settings set lrc_public_visible=true, interiors_public_visible=false, web_atelier_public_visible=false where id=1;
@@ -79,14 +93,14 @@ select t.fails(format($q$select public.create_public_inquiry_project('Existing i
 select t.fails(format($q$select public.create_public_inquiry_project('Existing identity test','carpenter',null,%L::uuid,false,false,null,null,null,null,null,null)$q$, :'existing_carpenter'),'department_unavailable','matrix 1 user carpenter project denied');
 select t.as_postgres();
 select t.fails($q$select t.mk_inquiry()$q$,'department_unavailable','matrix 1 privileged WA RPC');
-select t.as_admin(); select public.admin_create_department_availability_window('lrc', 'Synthetic slot', now()+interval '5 days', now()+interval '5 days 1 hour',1,null) as slot \gset
+select t.as_admin(); select public.admin_create_department_availability_window('lrc', 'Synthetic slot', t.open_booking_start(5), t.open_booking_start(5)+interval '1 hour',1,null) as slot \gset
 select t.as_service();
 select public.public_book_consultation_slot('lrc', :'slot'::uuid, 'Synthetic User','1-lrc@example.invalid','0911111111','Synthetic booking description',gen_random_uuid(), 'synthetic-1-lrc');
 select t.ok(true, 'matrix 1 service booking lrc accepted');
-select t.as_admin(); select public.admin_create_department_availability_window('interiors', 'Synthetic slot', now()+interval '6 days', now()+interval '6 days 1 hour',1,null) as slot \gset
+select t.as_admin(); select public.admin_create_department_availability_window('interiors', 'Synthetic slot', t.open_booking_start(6), t.open_booking_start(6)+interval '1 hour',1,null) as slot \gset
 select t.as_service();
 select t.fails(format($q$select public.public_book_consultation_slot('interiors',%L::uuid,'Synthetic User','1-interiors@example.invalid','0911111111','Synthetic booking description',gen_random_uuid(),'synthetic-1-interiors')$q$, :'slot'), 'department_unavailable', 'matrix 1 service booking interiors denied');
-select t.as_admin(); select public.admin_create_department_availability_window('web_atelier', 'Synthetic slot', now()+interval '7 days', now()+interval '7 days 1 hour',1,null) as slot \gset
+select t.as_admin(); select public.admin_create_department_availability_window('web_atelier', 'Synthetic slot', t.open_booking_start(7), t.open_booking_start(7)+interval '1 hour',1,null) as slot \gset
 select t.as_service();
 select t.fails(format($q$select public.public_book_consultation_slot('web_atelier',%L::uuid,'Synthetic User','1-web_atelier@example.invalid','0911111111','Synthetic booking description',gen_random_uuid(),'synthetic-1-web_atelier')$q$, :'slot'), 'department_unavailable', 'matrix 1 service booking web_atelier denied');
 select t.as_postgres(); update public.settings set lrc_public_visible=false, interiors_public_visible=true, web_atelier_public_visible=false where id=1;
@@ -126,14 +140,14 @@ select public.create_public_inquiry_project('Existing identity test','carpenter'
 select t.ok(true,'matrix 2 user carpenter project accepted');
 select t.as_postgres();
 select t.fails($q$select t.mk_inquiry()$q$,'department_unavailable','matrix 2 privileged WA RPC');
-select t.as_admin(); select public.admin_create_department_availability_window('lrc', 'Synthetic slot', now()+interval '8 days', now()+interval '8 days 1 hour',1,null) as slot \gset
+select t.as_admin(); select public.admin_create_department_availability_window('lrc', 'Synthetic slot', t.open_booking_start(8), t.open_booking_start(8)+interval '1 hour',1,null) as slot \gset
 select t.as_service();
 select t.fails(format($q$select public.public_book_consultation_slot('lrc',%L::uuid,'Synthetic User','2-lrc@example.invalid','0911111111','Synthetic booking description',gen_random_uuid(),'synthetic-2-lrc')$q$, :'slot'), 'department_unavailable', 'matrix 2 service booking lrc denied');
-select t.as_admin(); select public.admin_create_department_availability_window('interiors', 'Synthetic slot', now()+interval '9 days', now()+interval '9 days 1 hour',1,null) as slot \gset
+select t.as_admin(); select public.admin_create_department_availability_window('interiors', 'Synthetic slot', t.open_booking_start(9), t.open_booking_start(9)+interval '1 hour',1,null) as slot \gset
 select t.as_service();
 select public.public_book_consultation_slot('interiors', :'slot'::uuid, 'Synthetic User','2-interiors@example.invalid','0911111111','Synthetic booking description',gen_random_uuid(), 'synthetic-2-interiors');
 select t.ok(true, 'matrix 2 service booking interiors accepted');
-select t.as_admin(); select public.admin_create_department_availability_window('web_atelier', 'Synthetic slot', now()+interval '10 days', now()+interval '10 days 1 hour',1,null) as slot \gset
+select t.as_admin(); select public.admin_create_department_availability_window('web_atelier', 'Synthetic slot', t.open_booking_start(10), t.open_booking_start(10)+interval '1 hour',1,null) as slot \gset
 select t.as_service();
 select t.fails(format($q$select public.public_book_consultation_slot('web_atelier',%L::uuid,'Synthetic User','2-web_atelier@example.invalid','0911111111','Synthetic booking description',gen_random_uuid(),'synthetic-2-web_atelier')$q$, :'slot'), 'department_unavailable', 'matrix 2 service booking web_atelier denied');
 select t.as_postgres(); update public.settings set lrc_public_visible=true, interiors_public_visible=true, web_atelier_public_visible=false where id=1;
@@ -177,15 +191,15 @@ select public.create_public_inquiry_project('Existing identity test','carpenter'
 select t.ok(true,'matrix 3 user carpenter project accepted');
 select t.as_postgres();
 select t.fails($q$select t.mk_inquiry()$q$,'department_unavailable','matrix 3 privileged WA RPC');
-select t.as_admin(); select public.admin_create_department_availability_window('lrc', 'Synthetic slot', now()+interval '11 days', now()+interval '11 days 1 hour',1,null) as slot \gset
+select t.as_admin(); select public.admin_create_department_availability_window('lrc', 'Synthetic slot', t.open_booking_start(11), t.open_booking_start(11)+interval '1 hour',1,null) as slot \gset
 select t.as_service();
 select public.public_book_consultation_slot('lrc', :'slot'::uuid, 'Synthetic User','3-lrc@example.invalid','0911111111','Synthetic booking description',gen_random_uuid(), 'synthetic-3-lrc');
 select t.ok(true, 'matrix 3 service booking lrc accepted');
-select t.as_admin(); select public.admin_create_department_availability_window('interiors', 'Synthetic slot', now()+interval '12 days', now()+interval '12 days 1 hour',1,null) as slot \gset
+select t.as_admin(); select public.admin_create_department_availability_window('interiors', 'Synthetic slot', t.open_booking_start(12), t.open_booking_start(12)+interval '1 hour',1,null) as slot \gset
 select t.as_service();
 select public.public_book_consultation_slot('interiors', :'slot'::uuid, 'Synthetic User','3-interiors@example.invalid','0911111111','Synthetic booking description',gen_random_uuid(), 'synthetic-3-interiors');
 select t.ok(true, 'matrix 3 service booking interiors accepted');
-select t.as_admin(); select public.admin_create_department_availability_window('web_atelier', 'Synthetic slot', now()+interval '13 days', now()+interval '13 days 1 hour',1,null) as slot \gset
+select t.as_admin(); select public.admin_create_department_availability_window('web_atelier', 'Synthetic slot', t.open_booking_start(13), t.open_booking_start(13)+interval '1 hour',1,null) as slot \gset
 select t.as_service();
 select t.fails(format($q$select public.public_book_consultation_slot('web_atelier',%L::uuid,'Synthetic User','3-web_atelier@example.invalid','0911111111','Synthetic booking description',gen_random_uuid(),'synthetic-3-web_atelier')$q$, :'slot'), 'department_unavailable', 'matrix 3 service booking web_atelier denied');
 select t.as_postgres(); update public.settings set lrc_public_visible=false, interiors_public_visible=false, web_atelier_public_visible=true where id=1;
@@ -218,13 +232,13 @@ select t.fails(format($q$select public.create_public_inquiry_project('Existing i
 select t.as_postgres();
 select t.mk_inquiry();
 select t.ok(true,'matrix 4 privileged WA RPC');
-select t.as_admin(); select public.admin_create_department_availability_window('lrc', 'Synthetic slot', now()+interval '14 days', now()+interval '14 days 1 hour',1,null) as slot \gset
+select t.as_admin(); select public.admin_create_department_availability_window('lrc', 'Synthetic slot', t.open_booking_start(14), t.open_booking_start(14)+interval '1 hour',1,null) as slot \gset
 select t.as_service();
 select t.fails(format($q$select public.public_book_consultation_slot('lrc',%L::uuid,'Synthetic User','4-lrc@example.invalid','0911111111','Synthetic booking description',gen_random_uuid(),'synthetic-4-lrc')$q$, :'slot'), 'department_unavailable', 'matrix 4 service booking lrc denied');
-select t.as_admin(); select public.admin_create_department_availability_window('interiors', 'Synthetic slot', now()+interval '15 days', now()+interval '15 days 1 hour',1,null) as slot \gset
+select t.as_admin(); select public.admin_create_department_availability_window('interiors', 'Synthetic slot', t.open_booking_start(15), t.open_booking_start(15)+interval '1 hour',1,null) as slot \gset
 select t.as_service();
 select t.fails(format($q$select public.public_book_consultation_slot('interiors',%L::uuid,'Synthetic User','4-interiors@example.invalid','0911111111','Synthetic booking description',gen_random_uuid(),'synthetic-4-interiors')$q$, :'slot'), 'department_unavailable', 'matrix 4 service booking interiors denied');
-select t.as_admin(); select public.admin_create_department_availability_window('web_atelier', 'Synthetic slot', now()+interval '16 days', now()+interval '16 days 1 hour',1,null) as slot \gset
+select t.as_admin(); select public.admin_create_department_availability_window('web_atelier', 'Synthetic slot', t.open_booking_start(16), t.open_booking_start(16)+interval '1 hour',1,null) as slot \gset
 select t.as_service();
 select public.public_book_consultation_slot('web_atelier', :'slot'::uuid, 'Synthetic User','4-web_atelier@example.invalid','0911111111','Synthetic booking description',gen_random_uuid(), 'synthetic-4-web_atelier');
 select t.ok(true, 'matrix 4 service booking web_atelier accepted');
@@ -262,14 +276,14 @@ select t.fails(format($q$select public.create_public_inquiry_project('Existing i
 select t.as_postgres();
 select t.mk_inquiry();
 select t.ok(true,'matrix 5 privileged WA RPC');
-select t.as_admin(); select public.admin_create_department_availability_window('lrc', 'Synthetic slot', now()+interval '17 days', now()+interval '17 days 1 hour',1,null) as slot \gset
+select t.as_admin(); select public.admin_create_department_availability_window('lrc', 'Synthetic slot', t.open_booking_start(17), t.open_booking_start(17)+interval '1 hour',1,null) as slot \gset
 select t.as_service();
 select public.public_book_consultation_slot('lrc', :'slot'::uuid, 'Synthetic User','5-lrc@example.invalid','0911111111','Synthetic booking description',gen_random_uuid(), 'synthetic-5-lrc');
 select t.ok(true, 'matrix 5 service booking lrc accepted');
-select t.as_admin(); select public.admin_create_department_availability_window('interiors', 'Synthetic slot', now()+interval '18 days', now()+interval '18 days 1 hour',1,null) as slot \gset
+select t.as_admin(); select public.admin_create_department_availability_window('interiors', 'Synthetic slot', t.open_booking_start(18), t.open_booking_start(18)+interval '1 hour',1,null) as slot \gset
 select t.as_service();
 select t.fails(format($q$select public.public_book_consultation_slot('interiors',%L::uuid,'Synthetic User','5-interiors@example.invalid','0911111111','Synthetic booking description',gen_random_uuid(),'synthetic-5-interiors')$q$, :'slot'), 'department_unavailable', 'matrix 5 service booking interiors denied');
-select t.as_admin(); select public.admin_create_department_availability_window('web_atelier', 'Synthetic slot', now()+interval '19 days', now()+interval '19 days 1 hour',1,null) as slot \gset
+select t.as_admin(); select public.admin_create_department_availability_window('web_atelier', 'Synthetic slot', t.open_booking_start(19), t.open_booking_start(19)+interval '1 hour',1,null) as slot \gset
 select t.as_service();
 select public.public_book_consultation_slot('web_atelier', :'slot'::uuid, 'Synthetic User','5-web_atelier@example.invalid','0911111111','Synthetic booking description',gen_random_uuid(), 'synthetic-5-web_atelier');
 select t.ok(true, 'matrix 5 service booking web_atelier accepted');
@@ -313,14 +327,14 @@ select t.ok(true,'matrix 6 user carpenter project accepted');
 select t.as_postgres();
 select t.mk_inquiry();
 select t.ok(true,'matrix 6 privileged WA RPC');
-select t.as_admin(); select public.admin_create_department_availability_window('lrc', 'Synthetic slot', now()+interval '20 days', now()+interval '20 days 1 hour',1,null) as slot \gset
+select t.as_admin(); select public.admin_create_department_availability_window('lrc', 'Synthetic slot', t.open_booking_start(20), t.open_booking_start(20)+interval '1 hour',1,null) as slot \gset
 select t.as_service();
 select t.fails(format($q$select public.public_book_consultation_slot('lrc',%L::uuid,'Synthetic User','6-lrc@example.invalid','0911111111','Synthetic booking description',gen_random_uuid(),'synthetic-6-lrc')$q$, :'slot'), 'department_unavailable', 'matrix 6 service booking lrc denied');
-select t.as_admin(); select public.admin_create_department_availability_window('interiors', 'Synthetic slot', now()+interval '21 days', now()+interval '21 days 1 hour',1,null) as slot \gset
+select t.as_admin(); select public.admin_create_department_availability_window('interiors', 'Synthetic slot', t.open_booking_start(21), t.open_booking_start(21)+interval '1 hour',1,null) as slot \gset
 select t.as_service();
 select public.public_book_consultation_slot('interiors', :'slot'::uuid, 'Synthetic User','6-interiors@example.invalid','0911111111','Synthetic booking description',gen_random_uuid(), 'synthetic-6-interiors');
 select t.ok(true, 'matrix 6 service booking interiors accepted');
-select t.as_admin(); select public.admin_create_department_availability_window('web_atelier', 'Synthetic slot', now()+interval '22 days', now()+interval '22 days 1 hour',1,null) as slot \gset
+select t.as_admin(); select public.admin_create_department_availability_window('web_atelier', 'Synthetic slot', t.open_booking_start(22), t.open_booking_start(22)+interval '1 hour',1,null) as slot \gset
 select t.as_service();
 select public.public_book_consultation_slot('web_atelier', :'slot'::uuid, 'Synthetic User','6-web_atelier@example.invalid','0911111111','Synthetic booking description',gen_random_uuid(), 'synthetic-6-web_atelier');
 select t.ok(true, 'matrix 6 service booking web_atelier accepted');
@@ -368,15 +382,15 @@ select t.ok(true,'matrix 7 user carpenter project accepted');
 select t.as_postgres();
 select t.mk_inquiry();
 select t.ok(true,'matrix 7 privileged WA RPC');
-select t.as_admin(); select public.admin_create_department_availability_window('lrc', 'Synthetic slot', now()+interval '23 days', now()+interval '23 days 1 hour',1,null) as slot \gset
+select t.as_admin(); select public.admin_create_department_availability_window('lrc', 'Synthetic slot', t.open_booking_start(23), t.open_booking_start(23)+interval '1 hour',1,null) as slot \gset
 select t.as_service();
 select public.public_book_consultation_slot('lrc', :'slot'::uuid, 'Synthetic User','7-lrc@example.invalid','0911111111','Synthetic booking description',gen_random_uuid(), 'synthetic-7-lrc');
 select t.ok(true, 'matrix 7 service booking lrc accepted');
-select t.as_admin(); select public.admin_create_department_availability_window('interiors', 'Synthetic slot', now()+interval '24 days', now()+interval '24 days 1 hour',1,null) as slot \gset
+select t.as_admin(); select public.admin_create_department_availability_window('interiors', 'Synthetic slot', t.open_booking_start(24), t.open_booking_start(24)+interval '1 hour',1,null) as slot \gset
 select t.as_service();
 select public.public_book_consultation_slot('interiors', :'slot'::uuid, 'Synthetic User','7-interiors@example.invalid','0911111111','Synthetic booking description',gen_random_uuid(), 'synthetic-7-interiors');
 select t.ok(true, 'matrix 7 service booking interiors accepted');
-select t.as_admin(); select public.admin_create_department_availability_window('web_atelier', 'Synthetic slot', now()+interval '25 days', now()+interval '25 days 1 hour',1,null) as slot \gset
+select t.as_admin(); select public.admin_create_department_availability_window('web_atelier', 'Synthetic slot', t.open_booking_start(25), t.open_booking_start(25)+interval '1 hour',1,null) as slot \gset
 select t.as_service();
 select public.public_book_consultation_slot('web_atelier', :'slot'::uuid, 'Synthetic User','7-web_atelier@example.invalid','0911111111','Synthetic booking description',gen_random_uuid(), 'synthetic-7-web_atelier');
 select t.ok(true, 'matrix 7 service booking web_atelier accepted');

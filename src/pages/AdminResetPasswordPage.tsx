@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { AdminMfaPanel } from '../components/AdminMfaPanel'
 import { PageSEO } from '../components/PageSEO'
 import {
   ADMIN_FORGOT_PASSWORD_PATH,
@@ -17,7 +18,7 @@ import { useAdminAuth } from '../providers/AdminAuthProvider'
 type PagePhase = 'loading' | 'ready' | 'link_error' | 'success' | 'unavailable'
 
 export default function AdminResetPasswordPage() {
-  const { completePasswordRecovery, passwordRecoveryActive } = useAdminAuth()
+  const { completePasswordRecovery, passwordRecoveryActive, mfaRequired } = useAdminAuth()
   const [phase, setPhase] = useState<PagePhase>('loading')
   const [linkError, setLinkError] = useState<string | null>(null)
   const [newPassword, setNewPassword] = useState('')
@@ -120,6 +121,8 @@ export default function AdminResetPasswordPage() {
     setConfirmPassword('')
     setPhase('success')
   }
+
+  if (mfaRequired) return <AdminMfaPanel challengeOnly />
 
   return (
     <div className="admin-scope min-h-screen bg-slate-50 px-4 py-8">
